@@ -124,7 +124,10 @@ def _fetch_amostra(samples_dir: Path) -> pd.DataFrame:
 def fetch(ctx: IngestContext) -> list[Extraction]:
     settings = ctx.settings
     if settings.transparencia_api_key:
-        http = ctx.client(BASE_URL, headers={"chave-api-dados": settings.transparencia_api_key})
+        # sem cache em disco: a resposta bruta traz o favorecido (dado pessoal)
+        http = ctx.client(
+            BASE_URL, headers={"chave-api-dados": settings.transparencia_api_key}, cache=False
+        )
         frame = _fetch_api(http)
     else:
         logger.info("Transparência: RADAR_TRANSPARENCIA_API_KEY ausente -> amostra")

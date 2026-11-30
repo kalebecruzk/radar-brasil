@@ -35,13 +35,15 @@ class IngestContext:
         self.watermarks = watermarks
         self._clients: dict[str, HttpClient] = {}
 
-    def client(self, base_url: str, headers: dict[str, str] | None = None) -> HttpClient:
-        chave = base_url + "|" + str(sorted((headers or {}).items()))
+    def client(
+        self, base_url: str, headers: dict[str, str] | None = None, *, cache: bool = True
+    ) -> HttpClient:
+        chave = f"{base_url}|{sorted((headers or {}).items())}|{cache}"
         if chave not in self._clients:
             config = HttpConfig(
                 timeout=self.settings.http_timeout_seconds,
                 max_retries=self.settings.http_max_retries,
-                cache_dir=self.settings.http_cache_dir,
+                cache_dir=self.settings.http_cache_dir if cache else None,
                 cache_ttl_seconds=self.settings.cache_ttl_seconds,
             )
             self._clients[chave] = HttpClient(base_url, config=config, headers=headers)
