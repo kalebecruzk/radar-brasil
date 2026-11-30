@@ -41,7 +41,8 @@ Inputs.table(qualidade.dbt.testes, {
 **Fonte:** `run_results.json` gerado pelo `dbt build` (staging + marts).
 
 > **Nota metodológica:** testes genéricos do dbt (`unique`, `not_null`,
-> `accepted_values`) e de chave composta via `dbt_utils`. Antes do dbt, a
+> `accepted_values`), de chave composta via `dbt_utils` e testes singulares
+> (ex.: funções e subfunções de cada UF fecham no total do RREO). Antes do dbt, a
 > ingestão já valida cada linha com schemas Pandera — um arquivo que chegue
 > aqui passou por duas barreiras independentes.
 
