@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+from datetime import date
 from pathlib import Path
 from unittest.mock import MagicMock
 
 import httpx
+import pandas as pd
 import pytest
 
 from radar_brasil.connectors.bcb import SourceFormatError
@@ -19,19 +21,37 @@ from radar_brasil.connectors.transparencia import (
 from radar_brasil.settings import Settings
 
 
+def _dto(documento: str = "D1", data: str = "01/11/2026", valor: str = "1.234,56") -> dict:
+    """Item no formato ``DespesasPorDocumentoDTO`` do OpenAPI oficial."""
+    return {
+        "data": data,
+        "documento": documento,
+        "documentoResumido": documento[-6:],
+        "fase": "Pagamento",
+        "especie": "Original",
+        "codigoFavorecido": "00000000000191",
+        "nomeFavorecido": "Fornecedor",
+        "favorecido": "00000000000191 - Fornecedor",
+        "valor": valor,
+        "codigoOrgaoSuperior": "36000",
+        "orgaoSuperior": "Ministério da Saúde",
+        "codigoOrgao": "36901",
+        "orgao": "Fundo Nacional de Saúde",
+    }
+
+
 def test_parse_items_api() -> None:
-    items = [
-        {
-            "codigoDocumento": "X1",
-            "dataEmissao": "15/01/2024",
-            "nomeOrgaoSuperior": "Ministério da Saúde",
-            "favorecido": {"nome": "FNS"},
-            "valor": "1.234,56",
-        }
-    ]
-    frame = _parse_items(items)
+    frame = _parse_items([_dto(documento="X1", data="15/01/2024")])
     assert frame.loc[0, "valor"] == pytest.approx(1234.56)
     assert frame.loc[0, "documento"] == "X1"
+    assert frame.loc[0, "orgao"] == "Ministério da Saúde"
+    assert frame.loc[0, "favorecido"] == "Fornecedor"
+    assert frame.loc[0, "data_emissao"] == pd.Timestamp(2024, 1, 15)
+
+
+def test_parse_items_valor_ponto_decimal() -> None:
+    frame = _parse_items([_dto(valor="1234.56"), _dto(documento="D2", valor=10)])
+    assert frame["valor"].tolist() == pytest.approx([1234.56, 10.0])
 
 
 def test_parse_items_formato_errado() -> None:
@@ -39,26 +59,16 @@ def test_parse_items_formato_errado() -> None:
         _parse_items([{"codigoDocumento": "X"}])
 
 
-def test_fetch_api_paginacao() -> None:
-    paginas = 0
+def test_fetch_api_filtros_e_paginacao_por_dia() -> None:
+    chamadas: list[dict[str, str]] = []
 
     def handler(request: httpx.Request) -> httpx.Response:
-        nonlocal paginas
-        paginas += 1
         assert request.headers["chave-api-dados"] == "k"
-        if paginas == 1:
-            return httpx.Response(
-                200,
-                json=[
-                    {
-                        "codigoDocumento": "D1",
-                        "dataEmissao": "01/11/2026",
-                        "nomeOrgaoSuperior": "Órgão",
-                        "favorecido": {"nome": "F"},
-                        "valor": 10.0,
-                    }
-                ],
-            )
+        params = dict(request.url.params)
+        chamadas.append(params)
+        if params["pagina"] == "1":
+            dia = params["dataEmissao"]
+            return httpx.Response(200, json=[_dto(documento=f"D-{dia}", data=dia)])
         return httpx.Response(200, json=[])
 
     client = HttpClient(
@@ -66,9 +76,23 @@ def test_fetch_api_paginacao() -> None:
         headers={"chave-api-dados": "k"},
         transport=httpx.MockTransport(handler),
     )
-    frame = _fetch_api(client)
-    assert len(frame) == 1
-    assert paginas == 2  # parou ao receber página vazia
+    frame = _fetch_api(client, dias=2, hoje=date(2026, 11, 30))
+    client.close()
+
+    assert {c["fase"] for c in chamadas} == {"3"}
+    assert {c["gestao"] for c in chamadas} == {"00001"}
+    dias = sorted({c["dataEmissao"] for c in chamadas})
+    assert dias == ["28/11/2026", "29/11/2026", "30/11/2026"]
+    assert len(chamadas) == 6  # 2 páginas por dia (a 2ª vazia encerra o dia)
+    assert len(frame) == 3
+
+
+def test_fetch_api_sem_documentos() -> None:
+    client = HttpClient(
+        "https://api.teste", transport=httpx.MockTransport(lambda r: httpx.Response(200, json=[]))
+    )
+    with pytest.raises(SourceFormatError, match="nenhum documento"):
+        _fetch_api(client, dias=0, hoje=date(2026, 11, 30))
     client.close()
 
 

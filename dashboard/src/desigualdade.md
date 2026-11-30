@@ -18,7 +18,7 @@ const coresRegiao = {Norte: "#1f77b4", Nordeste: "#ff7f0e", "Centro-Oeste": "#2c
 <div class="grid grid-cols-2">
   <div class="card">
     <h2>UF mais rica (PIB per capita)</h2>
-    <span class="big">${ufs.find((d) => d.quartil_pib_per_capita === 1 && d.rank_pib === 1)?.uf ?? ufs.reduce((a, b) => (a.pib_per_capita_reais > b.pib_per_capita_reais ? a : b)).uf}</span>
+    <span class="big">${d3.greatest(ufs, (d) => d.pib_per_capita_reais)?.uf}</span>
   </div>
   <div class="card">
     <h2>Razão maior/menor PIB per capita</h2>

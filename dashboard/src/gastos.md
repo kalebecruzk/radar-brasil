@@ -14,8 +14,10 @@ const qualidade = FileAttachment("data/qualidade.json").json();
 const exercicio = d3.max(gastosUf, (d) => d.exercicio);
 const periodo = d3.max(gastosUf, (d) => d.periodo);
 const total = gastosUf.filter((d) => d.conta.startsWith("TOTAL"));
+const funcoes = gastosFuncao.filter((d) => d.nivel === "funcao");
+const subfuncoes = gastosFuncao.filter((d) => d.nivel === "subfuncao");
 const topFuncoes = d3.rollups(
-  gastosFuncao,
+  funcoes,
   (v) => d3.sum(v, (d) => d.valor_empenhado),
   (d) => d.funcao_subfuncao
 ).sort((a, b) => b[1] - a[1]).slice(0, 12);
@@ -65,7 +67,7 @@ Plot.plot({
   y: {label: null},
   marks: [
     Plot.barX(
-      gastosFuncao.filter((d) => d.uf === ufSel).sort((a, b) => b.valor_empenhado - a.valor_empenhado).slice(0, 15),
+      subfuncoes.filter((d) => d.uf === ufSel).sort((a, b) => b.valor_empenhado - a.valor_empenhado).slice(0, 15),
       {y: "funcao_subfuncao", x: (d) => d.valor_empenhado / 1e9, fill: "#1f77b4", sort: {y: "-x"}}
     )
   ]
@@ -74,10 +76,11 @@ Plot.plot({
 
 **Fonte:** Tesouro Nacional — SICONFI, RREO Anexo 02, ${periodo}º bimestre de ${exercicio}.
 
-> **Nota metodológica:** grão subfunção (nível mais detalhado do Anexo 02,
-> ~134 contas). As 15 maiores da UF selecionada; "Reservas" e "Encargos
-> Especiais" incluídos quando aparecem — não são subfunções da classificação
-> federal, mas constam do anexo.
+> **Nota metodológica:** grão subfunção (nível mais detalhado do Anexo 02).
+> O anexo lista cada função como subtotal das suas subfunções; aqui só as
+> subfunções entram, então as barras somam o total empenhado da UF sem contar
+> a mesma despesa duas vezes. Linhas "FUxx - Demais Subfunções" agrupam
+> subfunções não discriminadas pelo ente. As 15 maiores da UF selecionada.
 
 ## As 12 maiores funções somando todos os estados
 
@@ -99,6 +102,9 @@ Plot.plot({
 ```
 
 **Fonte:** Tesouro Nacional — SICONFI, RREO Anexo 02, ${periodo}º bimestre de ${exercicio}.
+
+> **Nota metodológica:** somente as linhas de função (classificação funcional
+> da Portaria MOG 42/1999), sem as subfunções que as detalham.
 
 ## Portal da Transparência (demonstração)
 

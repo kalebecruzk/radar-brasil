@@ -2,12 +2,7 @@
 -- O rótulo "Exceto Intra-Orçamentárias" carrega os três totais do RREO:
 -- (I) exceto intra, (II) intra e (III) = I + II.
 with recente as (
-    select
-        max(exercicio) as exercicio,
-        max(periodo) as periodo
-    from {{ ref("stg_siconfi_despesa") }}
-    where coluna = 'DESPESAS EMPENHADAS ATÉ O BIMESTRE (b)'
-        and nivel = 'total'
+    {{ siconfi_periodo_recente() }}
 )
 select
     s.uf,

@@ -32,7 +32,12 @@ models:
   - name: mart_gastos_funcao_uf
     tests:
       - dbt_utils.unique_combination_of_columns:
-          combination_of_columns: [uf, funcao_subfuncao]
+          combination_of_columns: [uf, nivel, funcao_subfuncao]
+    columns:
+      - name: nivel
+        tests:
+          - accepted_values:
+              values: [funcao, subfuncao]
 
   - name: mart_gastos_uf
     tests:
@@ -45,3 +50,46 @@ models:
         tests:
           - unique
           - not_null
+
+unit_tests:
+  - name: gastos_virada_de_exercicio
+    description: >
+      Com 2025/6 e 2026/4 armazenados, os marts usam o par existente mais
+      recente (2026/4), não max(exercicio) x max(periodo) = 2026/6.
+    model: mart_gastos_uf
+    given:
+      - input: ref('stg_siconfi_despesa')
+        rows:
+          - {uf: SP, exercicio: 2025, periodo: 6, rotulo: Total das Despesas Exceto Intra-Orçamentárias, conta: "TOTAL (III) = (I + II)", coluna: "DESPESAS EMPENHADAS ATÉ O BIMESTRE (b)", valor: 600, nivel: total}
+          - {uf: SP, exercicio: 2026, periodo: 4, rotulo: Total das Despesas Exceto Intra-Orçamentárias, conta: "TOTAL (III) = (I + II)", coluna: "DESPESAS EMPENHADAS ATÉ O BIMESTRE (b)", valor: 400, nivel: total}
+      - input: ref('stg_ibge_municipios')
+        rows:
+          - {uf: SP, uf_nome: São Paulo, regiao: Sudeste}
+    expect:
+      rows:
+        - {uf: SP, exercicio: 2026, periodo: 4, valor_empenhado: 400}
+
+  - name: gastos_funcao_sem_dupla_contagem
+    description: >
+      Função e subfunções ficam em níveis separados; cada nível fecha em 100%
+      da UF e a virada de exercício usa o par existente mais recente.
+    model: mart_gastos_funcao_uf
+    given:
+      - input: ref('stg_siconfi_despesa')
+        rows:
+          - {uf: SP, exercicio: 2025, periodo: 6, conta: Saúde, coluna: "DESPESAS EMPENHADAS ATÉ O BIMESTRE (b)", valor: 999, nivel: funcao}
+          - {uf: SP, exercicio: 2025, periodo: 6, conta: "TOTAL (III) = (I + II)", coluna: "DESPESAS EMPENHADAS ATÉ O BIMESTRE (b)", valor: 999, nivel: total}
+          - {uf: SP, exercicio: 2026, periodo: 4, conta: "TOTAL (III) = (I + II)", coluna: "DESPESAS EMPENHADAS ATÉ O BIMESTRE (b)", valor: 100, nivel: total}
+          - {uf: SP, exercicio: 2026, periodo: 4, conta: Saúde, coluna: "DESPESAS EMPENHADAS ATÉ O BIMESTRE (b)", valor: 60, nivel: funcao}
+          - {uf: SP, exercicio: 2026, periodo: 4, conta: Educação, coluna: "DESPESAS EMPENHADAS ATÉ O BIMESTRE (b)", valor: 40, nivel: funcao}
+          - {uf: SP, exercicio: 2026, periodo: 4, conta: Atenção Básica, coluna: "DESPESAS EMPENHADAS ATÉ O BIMESTRE (b)", valor: 60, nivel: subfuncao}
+          - {uf: SP, exercicio: 2026, periodo: 4, conta: Ensino Médio, coluna: "DESPESAS EMPENHADAS ATÉ O BIMESTRE (b)", valor: 40, nivel: subfuncao}
+      - input: ref('stg_ibge_municipios')
+        rows:
+          - {uf: SP, uf_nome: São Paulo, regiao: Sudeste}
+    expect:
+      rows:
+        - {nivel: funcao, funcao_subfuncao: Saúde, valor_empenhado: 60, share_uf_pct: 60.0}
+        - {nivel: funcao, funcao_subfuncao: Educação, valor_empenhado: 40, share_uf_pct: 40.0}
+        - {nivel: subfuncao, funcao_subfuncao: Atenção Básica, valor_empenhado: 60, share_uf_pct: 60.0}
+        - {nivel: subfuncao, funcao_subfuncao: Ensino Médio, valor_empenhado: 40, share_uf_pct: 40.0}

@@ -10,7 +10,7 @@ import pytest
 
 from radar_brasil import ingest
 from radar_brasil.connectors.base import Extraction
-from radar_brasil.raw_store import StaleSourceError, read_raw
+from radar_brasil.raw_store import StaleSourceError, check_freshness, fim_do_mes, read_raw
 from radar_brasil.settings import get_settings
 
 
@@ -100,3 +100,26 @@ def test_extracao_vazia_nao_grava(raw_dir: Path, monkeypatch: pytest.MonkeyPatch
     monkeypatch.setitem(ingest.FONTES, "vazia", fake_fetch)
     ingest.run_ingest("vazia")
     assert read_raw("ibge_populacao", raw_dir) is None
+
+
+def test_ipca_frescor_conta_do_fim_do_mes(raw_dir: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Outubro (datado 01/10) segue válido na 1ª semana de dezembro."""
+    vistos: list[date] = []
+
+    def fake_fetch(ctx) -> list[Extraction]:
+        frame = pd.DataFrame(columns=["serie", "data", "valor", "extraido_em"])
+        return [Extraction("bcb_sgs", frame, {"bcb_sgs.ipca_mensal": date(2026, 10, 1)})]
+
+    def fake_check(dataset: str, referencia: date, lag: int) -> None:
+        vistos.append(referencia)
+        check_freshness(dataset, referencia, lag, hoje=date(2026, 12, 6))
+
+    monkeypatch.setitem(ingest.FONTES, "ipca", fake_fetch)
+    monkeypatch.setattr(ingest, "check_freshness", fake_check)
+    ingest.run_ingest("ipca")
+    assert vistos == [date(2026, 10, 31)]
+
+
+def test_fim_do_mes() -> None:
+    assert fim_do_mes(date(2026, 2, 1)) == date(2026, 2, 28)
+    assert fim_do_mes(date(2026, 12, 1)) == date(2026, 12, 31)

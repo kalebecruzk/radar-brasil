@@ -8,7 +8,7 @@
 O briefing pedia um conjunto de gastos públicos via Portal da Transparência
 ou dados.gov.br. Verificação ao vivo (2026-11-30) mostrou:
 
-- `api.portaltransparencia.gov.br` exige chave (`chave-api-dados`) e não
+- `api.portaldatransparencia.gov.br` exige chave (`chave-api-dados`) e não
   resolveu DNS no ambiente de desenvolvimento;
 - o download em massa (`dadosabertos-download.cgu.gov.br`) retornou HTTP 403
   (restrição geográfica);
