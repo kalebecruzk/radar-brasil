@@ -70,6 +70,8 @@ DATASETS: dict[str, DatasetSpec] = {
         ("documento",),
         SCHEMA_TRANSPARENCIA,
         defasagem_maxima_dias=None,  # amostra local quando sem chave
+        # janela móvel: a amostra nunca se mistura aos documentos reais
+        substituir=True,
     ),
 }
 
@@ -96,7 +98,7 @@ def _persistir(extracao: Extraction, spec: DatasetSpec, ctx: IngestContext) -> t
         ) from exc
 
     existente = read_raw(spec.dataset, ctx.settings.raw_dir)
-    merged = merge_delta(existente, extracao.frame, spec.chave)
+    merged = merge_delta(None if spec.substituir else existente, extracao.frame, spec.chave)
     path = write_raw(spec.dataset, merged, ctx.settings.raw_dir)
     novas = len(merged) - (0 if existente is None else len(existente))
     logger.info("%s -> %s (%d linhas novas, %d total)", spec.dataset, path, novas, len(merged))
