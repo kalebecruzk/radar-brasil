@@ -12,7 +12,7 @@ o pipeline completo continua funcionando end-to-end.
 from __future__ import annotations
 
 import logging
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -24,23 +24,49 @@ from radar_brasil.connectors.http import HttpClient
 
 logger = logging.getLogger(__name__)
 
-BASE_URL = "https://api.portaltransparencia.gov.br"
+BASE_URL = "https://api.portaldatransparencia.gov.br"
 SAMPLE_FILE = "transparencia_despesas.csv"
+
+# Escopo da coleta via API. O endpoint ``/despesas/documentos`` exige uma
+# única data de emissão, a fase e ao menos mais um filtro (UG ou gestão):
+# coletamos os pagamentos (fase 3) da gestão 00001 (Tesouro Nacional, que
+# reúne a administração direta federal), dia a dia, na janela ``DIAS_COLETA``.
+FASE_PAGAMENTO = 3
+GESTAO_TESOURO = "00001"
+DIAS_COLETA = 30
+MAX_PAGINAS_POR_DIA = 10  # limite de segurança contra o rate limit da API
+
+
+def _parse_valor(valor: str | float) -> float:
+    if isinstance(valor, str):
+        texto = valor.strip()
+        if "," in texto:  # formato pt-BR: 1.234,56
+            texto = texto.replace(".", "").replace(",", ".")
+        return float(texto)
+    return float(valor)
+
+
+def _parse_data(texto: str) -> datetime:
+    for formato in ("%d/%m/%Y", "%Y-%m-%d"):
+        try:
+            return datetime.strptime(texto, formato)  # noqa: DTZ007
+        except ValueError:
+            continue
+    raise ValueError(f"data inválida: {texto!r}")
 
 
 def _parse_items(items: list[dict[str, Any]]) -> pd.DataFrame:
+    """Mapeia ``DespesasPorDocumentoDTO`` (OpenAPI oficial) para o schema raw."""
     linhas = []
     for item in items:
         try:
             linhas.append(
                 {
-                    "documento": str(item["codigoDocumento"]),
-                    "data_emissao": datetime.strptime(item["dataEmissao"], "%d/%m/%Y"),  # noqa: DTZ007
-                    "orgao": str(item["nomeOrgaoSuperior"]),
-                    "favorecido": str(item["favorecido"]["nome"]),
-                    "valor": float(str(item["valor"]).replace(".", "").replace(",", "."))
-                    if isinstance(item["valor"], str)
-                    else float(item["valor"]),
+                    "documento": str(item["documento"]),
+                    "data_emissao": _parse_data(str(item["data"])),
+                    "orgao": str(item["orgaoSuperior"]),
+                    "favorecido": str(item["nomeFavorecido"]),
+                    "valor": _parse_valor(item["valor"]),
                 }
             )
         except (KeyError, TypeError, ValueError) as exc:
@@ -48,27 +74,37 @@ def _parse_items(items: list[dict[str, Any]]) -> pd.DataFrame:
     return pd.DataFrame(linhas)
 
 
-def _fetch_api(http: HttpClient, dias: int = 30) -> pd.DataFrame:
-    """Documentos de despesa emitidos nos últimos ``dias`` (paginado)."""
-    hoje = datetime.now().date()  # noqa: DTZ005 - parâmetro de API em calendário
-    inicio = hoje - timedelta(days=dias)
-    linhas = []
-    pagina = 1
-    max_paginas = 10  # limite de segurança; cada página tem centenas de itens
-    while pagina <= max_paginas:
+def _fetch_dia(http: HttpClient, dia: date) -> list[pd.DataFrame]:
+    paginas: list[pd.DataFrame] = []
+    for pagina in range(1, MAX_PAGINAS_POR_DIA + 1):
         payload = http.get_json(
             "/api-de-dados/despesas/documentos",
             params={
-                "dataEmissao": inicio.strftime("%d/%m/%Y"),
+                "dataEmissao": dia.strftime("%d/%m/%Y"),
+                "fase": FASE_PAGAMENTO,
+                "gestao": GESTAO_TESOURO,
                 "pagina": pagina,
             },
         )
         if not isinstance(payload, list):
             raise SourceFormatError(f"Transparência: resposta não é lista: {payload!r}")
         if not payload:
-            break
-        linhas.append(_parse_items(payload))
-        pagina += 1
+            return paginas
+        paginas.append(_parse_items(payload))
+    logger.warning(
+        "Transparência: %s atingiu o limite de %d páginas; coleta do dia truncada",
+        dia,
+        MAX_PAGINAS_POR_DIA,
+    )
+    return paginas
+
+
+def _fetch_api(http: HttpClient, dias: int = DIAS_COLETA, hoje: date | None = None) -> pd.DataFrame:
+    """Pagamentos emitidos nos últimos ``dias`` (uma consulta paginada por dia)."""
+    hoje = hoje or datetime.now().date()  # noqa: DTZ005 - parâmetro de API em calendário
+    linhas = []
+    for delta in range(dias, -1, -1):
+        linhas.extend(_fetch_dia(http, hoje - timedelta(days=delta)))
     if not linhas:
         raise SourceFormatError("Transparência: nenhum documento no período")
     return pd.concat(linhas, ignore_index=True)

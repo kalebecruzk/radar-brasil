@@ -66,3 +66,34 @@ def test_fallback_periodo_sem_dados() -> None:
     assert refs["siconfi_despesa_funcao"] == date(2024, 10, 1)
     assert chamados[0] == "6" and chamados[1] == "5"
     client.close()
+
+
+def test_sem_exercicio_comeca_no_ano_corrente() -> None:
+    """Sem exercício explícito, parte do bimestre corrente do ano corrente."""
+    chamados: list[tuple[str, str]] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        ano, periodo = request.url.params["an_exercicio"], request.url.params["nr_periodo"]
+        chamados.append((ano, periodo))
+        if (ano, periodo) == ("2026", "4"):
+            return httpx.Response(200, json=load_fixture("siconfi_rreo_33.json"))
+        return httpx.Response(200, json={"items": []})
+
+    client = _client(handler)
+    _frame, refs = fetch_despesa_por_funcao(client, hoje=date(2026, 11, 30))
+    assert chamados[:3] == [("2026", "6"), ("2026", "5"), ("2026", "4")]
+    assert refs["siconfi_despesa_funcao"] == date(2026, 8, 1)
+    client.close()
+
+
+def test_sem_dados_no_ano_recua_para_o_anterior() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        ano, periodo = request.url.params["an_exercicio"], request.url.params["nr_periodo"]
+        if (ano, periodo) == ("2025", "6"):
+            return httpx.Response(200, json=load_fixture("siconfi_rreo_33.json"))
+        return httpx.Response(200, json={"items": []})
+
+    client = _client(handler)
+    _frame, refs = fetch_despesa_por_funcao(client, hoje=date(2026, 1, 20))
+    assert refs["siconfi_despesa_funcao"] == date(2025, 12, 1)
+    client.close()

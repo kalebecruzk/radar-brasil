@@ -11,7 +11,7 @@ from __future__ import annotations
 import json
 import logging
 from dataclasses import dataclass
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from pathlib import Path
 
 import pandas as pd
@@ -89,6 +89,12 @@ def check_freshness(
         )
 
 
+def fim_do_mes(referencia: date) -> date:
+    """Último dia do mês de ``referencia`` (séries mensais datadas no dia 1)."""
+    proximo = date(referencia.year + referencia.month // 12, referencia.month % 12 + 1, 1)
+    return proximo - timedelta(days=1)
+
+
 @dataclass(frozen=True)
 class DatasetSpec:
     """Contrato de um dataset da camada raw."""
@@ -99,3 +105,10 @@ class DatasetSpec:
     # int único, dict por sufixo de chave de watermark, ou None (sem checagem)
     defasagem_maxima_dias: int | dict[str, int] | None
     incremental: bool = False
+    # sufixos de watermark de séries mensais: o frescor conta do fim do mês
+    series_mensais: tuple[str, ...] = ()
+
+    def referencia_frescor(self, chave: str, referencia: date) -> date:
+        if any(serie in chave for serie in self.series_mensais):
+            return fim_do_mes(referencia)
+        return referencia

@@ -32,6 +32,7 @@ make setup          # uv sync + pre-commit
 make ingest         # coleta as fontes -> data/raw/*.parquet
 make transform      # dbt deps + build: raw -> staging -> marts (DuckDB)
 uv run radar export # marts -> dashboard/src/data/*.csv
+make quality        # resultado dos testes dbt -> dashboard/src/data/qualidade.json
 make test           # testes sem rede, com cobertura
 make serve          # dashboard em http://localhost:3000
 ```
@@ -77,7 +78,7 @@ flowchart LR
 | IBGE — SIDRA | População (t. 6579), PIB municipal (t. 5938) | `apisidra.ibge.gov.br/values/...` | [IBGE](https://www.ibge.gov.br) — uso livre com atribuição |
 | IBGE — Localidades | UFs e municípios | `servicodados.ibge.gov.br/api/v1/localidades` | idem |
 | Tesouro — SICONFI | Despesa por função (RREO) por UF/município | `apidatalake.tesouro.gov.br/ords/siconfi/tt` | Dados públicos do Tesouro Nacional |
-| Portal da Transparência | Gastos federais (opcional, requer chave) | `api.portaltransparencia.gov.br` | CGU — ver [dicionário de dados](docs/dicionario-de-dados.md) |
+| Portal da Transparência | Gastos federais (opcional, requer chave) | `api.portaldatransparencia.gov.br` | CGU — ver [dicionário de dados](docs/dicionario-de-dados.md) |
 
 Dicionário completo das tabelas raw e marts: [docs/dicionario-de-dados.md](docs/dicionario-de-dados.md).
 

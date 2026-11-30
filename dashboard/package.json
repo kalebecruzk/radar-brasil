@@ -4,9 +4,9 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "observable dev",
+    "dev": "observable preview",
     "build": "observable build",
-    "clean": "observable clean"
+    "clean": "node -e \"for (const path of ['dist', 'src/.observablehq/cache']) require('node:fs').rmSync(path, {recursive: true, force: true})\""
   },
   "dependencies": {
     "@observablehq/framework": "^1.13.4",

@@ -83,10 +83,15 @@ def _fetch_uf(http: HttpClient, uf_cod: int, exercicio: int, periodo: int) -> li
 def _periodo_mais_recente(
     http: HttpClient, exercicio: int, periodo_inicial: int
 ) -> tuple[int, int]:
-    """Acha o bimestre mais recente com dados (entes podem atrasar a entrega)."""
-    for periodo in range(periodo_inicial, 0, -1):
-        if _fetch_uf(http, 35, exercicio, periodo):  # sonda com SP
-            return exercicio, periodo
+    """Acha o bimestre mais recente com dados (entes podem atrasar a entrega).
+
+    Recua bimestre a bimestre no exercício pedido e, se nada for achado, no
+    exercício anterior.
+    """
+    for ano, inicial in ((exercicio, periodo_inicial), (exercicio - 1, 6)):
+        for periodo in range(inicial, 0, -1):
+            if _fetch_uf(http, 35, ano, periodo):  # sonda com SP
+                return ano, periodo
     return exercicio - 1, 6
 
 
@@ -95,10 +100,12 @@ def fetch_despesa_por_funcao(
     *,
     exercicio: int | None = None,
     periodo: int | None = None,
+    hoje: date | None = None,
 ) -> tuple[pd.DataFrame, dict[str, date]]:
-    hoje = datetime.now().date()  # noqa: DTZ005 - referência de calendário
-    exercicio = exercicio or hoje.year - 1
-    periodo = periodo or 6
+    hoje = hoje or datetime.now().date()  # noqa: DTZ005 - referência de calendário
+    exercicio = exercicio if exercicio is not None else hoje.year
+    if periodo is None:
+        periodo = (hoje.month + 1) // 2 if exercicio == hoje.year else 6
     exercicio, periodo = _periodo_mais_recente(http, exercicio, periodo)
     logger.info("SICONFI: exercício %d, bimestre %d", exercicio, periodo)
 

@@ -40,9 +40,12 @@ DATASETS: dict[str, DatasetSpec] = {
         "bcb_sgs",
         ("serie", "data"),
         SCHEMA_SGS,
-        # Selic/câmbio são diários; IPCA é mensal (divulgado ~10 dias depois)
+        # Selic/câmbio são diários; o IPCA é mensal, datado no dia 1 do mês de
+        # referência e divulgado ~10 dias após o fim dele: o frescor conta a
+        # partir do fim do mês de referência.
         defasagem_maxima_dias={"selic_meta": 15, "usd_brl": 15, "ipca_mensal": 60},
         incremental=True,
+        series_mensais=("ipca_mensal",),
     ),
     "ibge_municipios": DatasetSpec(
         "ibge_municipios", ("cod_ibge",), SCHEMA_MUNICIPIOS, defasagem_maxima_dias=730
@@ -121,7 +124,7 @@ def run_ingest(source: str | None = None, full_refresh: bool = False) -> None:
                     if isinstance(lag, dict):
                         lag = next((v for k, v in lag.items() if k in chave), None)
                     if lag:
-                        check_freshness(spec.dataset, ref, lag)
+                        check_freshness(spec.dataset, spec.referencia_frescor(chave, ref), lag)
                 print(f"  {extracao.dataset}: +{novas} linhas (total {total})")
     finally:
         ctx.close()

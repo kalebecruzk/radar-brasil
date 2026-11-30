@@ -62,7 +62,7 @@ models:
       - name: nivel
         tests:
           - accepted_values:
-              values: [total, subfuncao]
+              values: [total, funcao, subfuncao]
 
   - name: stg_transparencia_despesas
     columns:
