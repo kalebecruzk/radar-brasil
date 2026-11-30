@@ -94,7 +94,7 @@ class PipelineTest(unittest.TestCase):
         self.assertTrue(all(row["validation"] == "passed" for row in first["sources"].values()))
         self.assertEqual(self.requests[:2], [
             ("/ibge", {"localidades": ["N1[1]"]}, None),
-            ("/bcb", {"formato": ["json"]}, None),
+            ("/bcb", {"formato": ["json"], "dataInicial": ["01/11/2026"], "dataFinal": ["30/11/2026"]}, None),
         ])
         self.assertEqual(self.requests[2:], [
             ("/portal", {"ano": ["2026"], "orgaoSuperior": ["36000"], "pagina": [str(page)]}, TEST_KEY)
@@ -161,6 +161,17 @@ class PipelineTest(unittest.TestCase):
         self.assertEqual(exit_code, 1)
         self.assertEqual(report["sources"]["portal"]["validation"], "failed")
         self.assertIn("duplicadas", report["sources"]["portal"]["error"])
+
+    def test_selic_rejects_future_or_missing_dates(self):
+        last = self.bcb.pop()
+        self.bcb.append({"data": "01/12/2026", "valor": last["valor"]})
+        report, exit_code = self.run_once()
+        self.assertEqual(exit_code, 1)
+        self.assertIn("futura", report["sources"]["bcb"]["error"])
+        self.bcb[-1] = self.bcb[0]
+        report, exit_code = self.run_once()
+        self.assertEqual(exit_code, 1)
+        self.assertIn("fora da janela", report["sources"]["bcb"]["error"])
 
     def test_portal_http_errors_do_not_echo_the_key_or_response(self):
         self.overrides["/portal"] = (403, "application/json", TEST_KEY.encode(), {})

@@ -9,7 +9,7 @@ não hospeda nem atualiza um dashboard por conta própria.
 | Fonte | Recorte e unidade | Validação |
 | --- | --- | --- |
 | [IBGE, SIDRA 1737](https://sidra.ibge.gov.br/tabela/1737) | Seis últimas variações mensais do IPCA Brasil (%) | Variável, unidade, localidade, meses consecutivos e atualidade |
-| [Banco Central, SGS 432](https://dadosabertos.bcb.gov.br/dataset/432-taxa-de-juros---meta-selic-definida-pelo-copom) | Trinta últimas observações diárias da meta Selic (% a.a.) | Datas válidas e recentes, quantidade e valores não negativos |
+| [Banco Central, SGS 432](https://dadosabertos.bcb.gov.br/dataset/432-taxa-de-juros---meta-selic-definida-pelo-copom/resource/2cb57a62-49de-405d-938b-482051a6e166) | Meta Selic (% a.a.) dos últimos trinta dias corridos, até a data da coleta | Janela sem lacunas, datas válidas e valores não negativos |
 | [Portal da Transparência](https://api.portaldatransparencia.gov.br/swagger-ui/index.html) | Despesa paga (R$) por órgão vinculado ao Ministério da Saúde (SIAFI 36000), no ano corrente | Ano, órgão, paginação completa e números monetários |
 
 Todas as fontes rejeitam dados vazios, duplicados ou fora do contrato.
@@ -35,6 +35,8 @@ mostra quantas linhas passaram na validação em cada fonte, os erros e as
 contagens de inclusões, remoções, alterações e linhas inalteradas em relação
 ao último `data/latest.json`. Ausência de chave não impede IBGE e Banco
 Central de executar, mas impede a promoção do resultado.
+Se o SGS retornar HTML de rejeição em vez de JSON, mesmo com HTTP 200,
+execute novamente em uma rede autorizada a acessar a API oficial.
 
 ## Rotina semanal
 

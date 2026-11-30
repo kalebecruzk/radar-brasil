@@ -10,7 +10,7 @@ from urllib.parse import urlencode
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 IBGE_URL = "https://servicodados.ibge.gov.br/api/v3/agregados/1737/periodos/-6/variaveis/63"
-BCB_URL = "https://api.bcb.gov.br/dados/serie/bcdata.sgs.432/dados/ultimos/30"
+BCB_URL = "https://api.bcb.gov.br/dados/serie/bcdata.sgs.432/dados"
 PORTAL_URL = "https://api.portaldatransparencia.gov.br/api-de-dados/despesas/por-orgao"
 PORTAL_KEY = "PORTAL_TRANSPARENCIA_API_KEY"
 PORTAL_ORGAN = "36000"
@@ -137,8 +137,13 @@ def collect_ibge(today):
 
 
 def collect_bcb(today):
-    payload = get_json(BCB_URL, {"formato": "json"})
-    require(isinstance(payload, list) and len(payload) == 30, "Esperadas 30 observações da Selic.")
+    days = [today - timedelta(days=offset) for offset in reversed(range(30))]
+    payload = get_json(BCB_URL, {
+        "formato": "json",
+        "dataInicial": days[0].strftime("%d/%m/%Y"),
+        "dataFinal": days[-1].strftime("%d/%m/%Y"),
+    })
+    require(isinstance(payload, list) and len(payload) == len(days), "Esperadas 30 observações da Selic.")
     rows = []
     for item in payload:
         require(
@@ -149,10 +154,8 @@ def collect_bcb(today):
         value = decimal_text(item["valor"])
         require(day <= today and Decimal(value) >= 0, "Data futura ou meta Selic negativa.")
         rows.append(Observation("meta_selic", "BR", day.isoformat(), "% a.a.", value))
-    require(
-        max(row.period for row in rows) >= (today - timedelta(days=10)).isoformat(),
-        "A série da Selic está desatualizada.",
-    )
+    require({row.period for row in rows} == {day.isoformat() for day in days},
+            "Há datas ausentes ou fora da janela solicitada ao SGS.")
     return rows
 
 
