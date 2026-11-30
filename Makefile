@@ -10,7 +10,8 @@ setup: ## Instala dependências (uv) e hooks de pre-commit
 ingest: ## Coleta dados das fontes para a camada raw (Parquet)
 	uv run radar ingest
 
-transform: ## Executa dbt build (staging -> marts) com testes
+transform: ## Executa dbt deps + build (staging -> marts) com testes
+	uv run dbt deps --project-dir dbt --profiles-dir dbt
 	uv run dbt build --project-dir dbt --profiles-dir dbt
 
 quality: ## Exporta o resultado dos testes para o dashboard

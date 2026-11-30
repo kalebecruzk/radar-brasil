@@ -37,5 +37,15 @@ jobs:
           uv run pytest --cov=radar_brasil --cov-report=term-missing --cov-report=xml
           uv run pytest tests/connectors --cov=radar_brasil.connectors --cov-fail-under=80
 
-      - name: dbt build (staging + marts + testes)
-        run: uv run dbt build --project-dir dbt --profiles-dir dbt
+      - name: Ingestão end-to-end (APIs reais)
+        run: uv run radar ingest
+        env:
+          RADAR_TRANSPARENCIA_API_KEY: ${{ secrets.TRANSPARENCIA_API_KEY }}
+
+      - name: dbt deps + build (staging + marts + testes)
+        run: |
+          uv run dbt deps --project-dir dbt --profiles-dir dbt
+          uv run dbt build --project-dir dbt --profiles-dir dbt
+
+      - name: Exportar qualidade para o dashboard
+        run: uv run radar quality-export
