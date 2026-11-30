@@ -33,7 +33,7 @@ typecheck: ## mypy em modo estrito
 check: lint typecheck test ## Portão completo de qualidade
 
 serve: ## Sobe o dashboard em modo desenvolvimento
-	cd dashboard && npm run dev
+	cd dashboard && npm install && npm run dev
 
 dashboard-build: ## Gera o build estático do dashboard
 	cd dashboard && npm ci && npm run build
