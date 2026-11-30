@@ -8,7 +8,10 @@ from pathlib import Path
 
 import duckdb
 import pandas as pd
+import pytest
+from typer.testing import CliRunner
 
+from radar_brasil.cli import app
 from radar_brasil.raw_store import save_watermarks, write_raw
 from radar_brasil.report import build_snapshot, compare_snapshots
 
@@ -121,3 +124,37 @@ def test_compare_snapshots_sinaliza_queda_variacao_atipica_e_falha_dbt() -> None
     assert any("ibge_municipios" in a and "queda" in a for a in diff["alertas"])
     assert any("usd_brl" in a and "atípica" in a for a in diff["alertas"])
     assert any("dbt: 2" in a for a in diff["alertas"])
+
+
+def test_cli_report_le_baseline_antes_de_sobrescrever_out(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Regressão: --baseline e --out apontando para o mesmo arquivo."""
+    arquivo = tmp_path / "ultima_execucao.json"
+    arquivo.write_text(
+        json.dumps(
+            {
+                "raw": {"ibge_municipios": 5571},
+                "marts": {},
+                "indicadores": {},
+                "dbt": {"total": 0, "passaram": 0, "falharam": 0},
+            }
+        ),
+        encoding="utf-8",
+    )
+    novo_snapshot = {
+        "gerado_em": "2026-12-07T00:00:00+00:00",
+        "raw": {"ibge_municipios": 5000},
+        "frescor": {},
+        "marts": {},
+        "indicadores": {},
+        "dbt": {"total": 0, "passaram": 0, "falharam": 0},
+    }
+    monkeypatch.setattr("radar_brasil.cli.build_snapshot", lambda: novo_snapshot)
+
+    result = CliRunner().invoke(app, ["report", "--baseline", str(arquivo), "--out", str(arquivo)])
+    assert result.exit_code == 0
+    payload = json.loads(result.output)
+    assert payload["comparacao"]["raw_deltas"]["ibge_municipios"]["delta"] == -571
+    assert any("queda" in a for a in payload["comparacao"]["alertas"])
+    assert json.loads(arquivo.read_text(encoding="utf-8"))["raw"]["ibge_municipios"] == 5000

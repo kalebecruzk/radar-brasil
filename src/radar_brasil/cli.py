@@ -85,14 +85,17 @@ def report(
     ),
 ) -> None:
     """Gera o resumo da execução atual e opcionalmente compara com um baseline."""
+    anterior: dict[str, object] | None = None
+    if baseline is not None and baseline.exists():
+        anterior = json.loads(baseline.read_text(encoding="utf-8"))
+
     snapshot = build_snapshot()
     if out is not None:
         out.parent.mkdir(parents=True, exist_ok=True)
         out.write_text(json.dumps(snapshot, ensure_ascii=False, indent=2), encoding="utf-8")
 
     saida: dict[str, object] = {"snapshot": snapshot}
-    if baseline is not None and baseline.exists():
-        anterior = json.loads(baseline.read_text(encoding="utf-8"))
+    if anterior is not None:
         saida["comparacao"] = compare_snapshots(anterior, snapshot)
 
     typer.echo(json.dumps(saida, ensure_ascii=False, indent=2))
