@@ -19,6 +19,7 @@ dbt/logs/
 dashboard/node_modules/
 dashboard/dist/
 dashboard/.observablehq/cache/
+dashboard/src/data/
 
 # Testes e cobertura
 .coverage*

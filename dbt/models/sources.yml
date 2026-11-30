@@ -1,0 +1,30 @@
+version: 2
+
+sources:
+  - name: raw
+    description: Parquets da camada raw gerados pela ingestão (Python)
+    tables:
+      - name: bcb_sgs
+        description: Séries SGS do Banco Central (Selic, IPCA, USD/BRL)
+        meta:
+          external_location: "data/raw/bcb_sgs.parquet"
+      - name: ibge_municipios
+        description: Dimensão de municípios com UF e região
+        meta:
+          external_location: "data/raw/ibge_municipios.parquet"
+      - name: ibge_populacao
+        description: População residente estimada por município e ano
+        meta:
+          external_location: "data/raw/ibge_populacao.parquet"
+      - name: ibge_pib
+        description: PIB municipal a preços correntes (mil reais) por ano
+        meta:
+          external_location: "data/raw/ibge_pib.parquet"
+      - name: siconfi_despesa_funcao
+        description: RREO Anexo 02 — despesa por função/subfunção por UF
+        meta:
+          external_location: "data/raw/siconfi_despesa_funcao.parquet"
+      - name: transparencia_despesas
+        description: Documentos de despesa federal (API ou amostra local)
+        meta:
+          external_location: "data/raw/transparencia_despesas.parquet"

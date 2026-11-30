@@ -1,0 +1,74 @@
+version: 2
+
+models:
+  - name: stg_bcb_sgs
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [indicador, data]
+    columns:
+      - name: indicador
+        tests:
+          - not_null
+          - accepted_values:
+              values: [selic_meta, ipca_mensal, usd_brl]
+      - name: data
+        tests:
+          - not_null
+      - name: valor
+        tests:
+          - not_null
+
+  - name: stg_ibge_municipios
+    columns:
+      - name: cod_ibge
+        tests:
+          - unique
+          - not_null
+      - name: uf
+        tests:
+          - not_null
+      - name: regiao
+        tests:
+          - not_null
+          - accepted_values:
+              values: [Norte, Nordeste, Centro-Oeste, Sudeste, Sul]
+
+  - name: stg_ibge_populacao
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [cod_ibge, ano]
+    columns:
+      - name: populacao
+        tests:
+          - not_null
+
+  - name: stg_ibge_pib
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [cod_ibge, ano]
+    columns:
+      - name: pib_mil_reais
+        tests:
+          - not_null
+
+  - name: stg_siconfi_despesa
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [cod_ibge, exercicio, periodo, rotulo, conta, coluna]
+    columns:
+      - name: uf
+        tests:
+          - not_null
+      - name: nivel
+        tests:
+          - accepted_values:
+              values: [total, subfuncao]
+
+  - name: stg_transparencia_despesas
+    columns:
+      - name: documento
+        tests:
+          - unique
+      - name: valor
+        tests:
+          - not_null

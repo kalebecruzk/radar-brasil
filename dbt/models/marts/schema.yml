@@ -1,0 +1,47 @@
+version: 2
+
+models:
+  - name: mart_economia_mensal
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [indicador, mes]
+    columns:
+      - name: valor_medio
+        tests:
+          - not_null
+
+  - name: mart_desigualdade_uf
+    columns:
+      - name: uf
+        tests:
+          - unique
+          - not_null
+      - name: pib_per_capita_reais
+        tests:
+          - not_null
+
+  - name: mart_municipios_desigualdade
+    columns:
+      - name: cod_ibge
+        tests:
+          - unique
+      - name: pib_per_capita_reais
+        tests:
+          - not_null
+
+  - name: mart_gastos_funcao_uf
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [uf, funcao_subfuncao]
+
+  - name: mart_gastos_uf
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [uf, conta]
+
+  - name: mart_transparencia_orgao
+    columns:
+      - name: orgao
+        tests:
+          - unique
+          - not_null
