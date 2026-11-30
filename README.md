@@ -80,11 +80,11 @@ flowchart LR
 
 ## Fontes de dados
 
-| Fonte | Dados | Endpoint | Licença |
+| Fonte | Dados | Endpoint | Referência |
 |---|---|---|---|
-| Banco Central — SGS | Selic (432), IPCA (433), USD/BRL (1) | `api.bcb.gov.br/dados/serie/bcdata.sgs.{codigo}/dados` | [Dados abertos BCB](https://dadosabertos.bcb.gov.br) — uso livre com atribuição |
-| IBGE — SIDRA | População (t. 6579), PIB municipal (t. 5938) | `apisidra.ibge.gov.br/values/...` | [IBGE](https://www.ibge.gov.br) — uso livre com atribuição |
-| IBGE — Localidades | Municípios, com UF e região | `servicodados.ibge.gov.br/api/v1/localidades/municipios` | idem |
+| Banco Central — SGS | Selic (432), IPCA (433), USD/BRL (1) | `api.bcb.gov.br/dados/serie/bcdata.sgs.{codigo}/dados` | [Dados abertos BCB](https://dadosabertos.bcb.gov.br) |
+| IBGE — SIDRA | População e PIB municipal | `apisidra.ibge.gov.br/values/...` | [Tabela 6579](https://sidra.ibge.gov.br/tabela/6579) e [tabela 5938](https://sidra.ibge.gov.br/tabela/5938) |
+| IBGE — Localidades | Municípios, com UF e região | `servicodados.ibge.gov.br/api/v1/localidades/municipios` | [Dicionário de municípios](docs/dicionario-de-dados.md#ibge_municipios) |
 | Tesouro — SICONFI | Despesa por função e subfunção (RREO Anexo 02) dos entes estaduais e do DF | `apidatalake.tesouro.gov.br/ords/siconfi/tt/rreo` | Dados públicos do Tesouro Nacional |
 | Portal da Transparência | Documentos de pagamento da gestão 00001 (opcional, requer chave) | `api.portaldatransparencia.gov.br/api-de-dados/despesas/documentos` | CGU — ver [dicionário de dados](docs/dicionario-de-dados.md#transparencia_despesas) |
 
