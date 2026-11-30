@@ -69,6 +69,26 @@ unit_tests:
       rows:
         - {uf: SP, exercicio: 2026, periodo: 4, valor_empenhado: 400}
 
+  - name: gastos_bimestre_incompleto
+    description: >
+      Se só SP entregou o 5º bimestre, os marts ficam no 4º, último entregue
+      por todas as UFs, em vez de publicar um total nacional parcial.
+    model: mart_gastos_uf
+    given:
+      - input: ref('stg_siconfi_despesa')
+        rows:
+          - {uf: SP, exercicio: 2026, periodo: 4, rotulo: Total das Despesas Exceto Intra-Orçamentárias, conta: "TOTAL (III) = (I + II)", coluna: "DESPESAS EMPENHADAS ATÉ O BIMESTRE (b)", valor: 400, nivel: total}
+          - {uf: RJ, exercicio: 2026, periodo: 4, rotulo: Total das Despesas Exceto Intra-Orçamentárias, conta: "TOTAL (III) = (I + II)", coluna: "DESPESAS EMPENHADAS ATÉ O BIMESTRE (b)", valor: 200, nivel: total}
+          - {uf: SP, exercicio: 2026, periodo: 5, rotulo: Total das Despesas Exceto Intra-Orçamentárias, conta: "TOTAL (III) = (I + II)", coluna: "DESPESAS EMPENHADAS ATÉ O BIMESTRE (b)", valor: 500, nivel: total}
+      - input: ref('stg_ibge_municipios')
+        rows:
+          - {uf: SP, uf_nome: São Paulo, regiao: Sudeste}
+          - {uf: RJ, uf_nome: Rio de Janeiro, regiao: Sudeste}
+    expect:
+      rows:
+        - {uf: SP, exercicio: 2026, periodo: 4, valor_empenhado: 400}
+        - {uf: RJ, exercicio: 2026, periodo: 4, valor_empenhado: 200}
+
   - name: gastos_funcao_sem_dupla_contagem
     description: >
       Função e subfunções ficam em níveis separados; cada nível fecha em 100%

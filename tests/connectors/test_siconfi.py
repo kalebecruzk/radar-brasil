@@ -97,3 +97,20 @@ def test_sem_dados_no_ano_recua_para_o_anterior() -> None:
     _frame, refs = fetch_despesa_por_funcao(client, hoje=date(2026, 1, 20))
     assert refs["siconfi_despesa_funcao"] == date(2025, 12, 1)
     client.close()
+
+
+def test_bimestre_incompleto_coleta_o_ultimo_completo() -> None:
+    """SP já entregou o 5º bimestre, mas o RJ não: coleta também o 4º."""
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        periodo, ente = request.url.params["nr_periodo"], request.url.params["id_ente"]
+        if periodo == "6" or (periodo == "5" and ente == "33"):
+            return httpx.Response(200, json={"items": []})
+        return httpx.Response(200, json=load_fixture("siconfi_rreo_33.json"))
+
+    client = _client(handler)
+    frame, refs = fetch_despesa_por_funcao(client, exercicio=2026, periodo=6)
+    n_itens = len(load_fixture("siconfi_rreo_33.json")["items"])
+    assert len(frame) == n_itens * ((len(UF_IBGE) - 1) + len(UF_IBGE))
+    assert refs["siconfi_despesa_funcao"] == date(2026, 8, 1)
+    client.close()
