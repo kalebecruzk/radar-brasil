@@ -102,7 +102,15 @@ class HttpClient:
         if empty_on_404 and response.status_code == httpx.codes.NOT_FOUND:
             return []
         response.raise_for_status()
-        return cast(JsonPayload, response.json())
+        try:
+            return cast(JsonPayload, response.json())
+        except ValueError as exc:
+            content_type = response.headers.get("content-type", "")
+            trecho = " ".join(response.text[:160].split())
+            raise SourceUnavailableError(
+                f"Resposta não-JSON de {url} (HTTP {response.status_code}, "
+                f"content-type={content_type!r}): {trecho!r}"
+            ) from exc
 
     def get_json(
         self,

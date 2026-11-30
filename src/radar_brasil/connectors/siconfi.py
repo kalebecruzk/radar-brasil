@@ -53,6 +53,8 @@ UF_IBGE: dict[int, str] = {
 }
 
 ANEXO_DESPESA_FUNCAO = "RREO-Anexo 02"
+# bimestres a recuar procurando um período entregue por todas as UFs
+MAX_RECUO_COMPLETO = 6
 
 
 def _extrair_items(payload: object) -> list[dict[str, Any]]:
@@ -95,25 +97,20 @@ def _periodo_mais_recente(
     return exercicio - 1, 6
 
 
-def fetch_despesa_por_funcao(
-    http: HttpClient,
-    *,
-    exercicio: int | None = None,
-    periodo: int | None = None,
-    hoje: date | None = None,
-) -> tuple[pd.DataFrame, dict[str, date]]:
-    hoje = hoje or datetime.now().date()  # noqa: DTZ005 - referência de calendário
-    exercicio = exercicio if exercicio is not None else hoje.year
-    if periodo is None:
-        periodo = (hoje.month + 1) // 2 if exercicio == hoje.year else 6
-    exercicio, periodo = _periodo_mais_recente(http, exercicio, periodo)
-    logger.info("SICONFI: exercício %d, bimestre %d", exercicio, periodo)
+def _anterior(exercicio: int, periodo: int) -> tuple[int, int]:
+    return (exercicio, periodo - 1) if periodo > 1 else (exercicio - 1, 6)
 
+
+def _fetch_periodo(
+    http: HttpClient, exercicio: int, periodo: int
+) -> tuple[list[dict[str, Any]], list[str]]:
+    """Linhas de todas as UFs no período e a lista das UFs sem entrega."""
     linhas = []
+    faltantes = []
     for uf_cod, uf_sigla in UF_IBGE.items():
         items = _fetch_uf(http, uf_cod, exercicio, periodo)
         if not items:
-            logger.warning("SICONFI: UF %s sem dados em %d/%d", uf_sigla, exercicio, periodo)
+            faltantes.append(uf_sigla)
         for item in items:
             linhas.append(
                 {
@@ -130,7 +127,44 @@ def fetch_despesa_por_funcao(
                     "valor": float(item["valor"]),
                 }
             )
+    if faltantes:
+        logger.warning(
+            "SICONFI: %d UF(s) sem dados em %d/%d: %s",
+            len(faltantes),
+            exercicio,
+            periodo,
+            ", ".join(faltantes),
+        )
+    return linhas, faltantes
+
+
+def fetch_despesa_por_funcao(
+    http: HttpClient,
+    *,
+    exercicio: int | None = None,
+    periodo: int | None = None,
+    hoje: date | None = None,
+) -> tuple[pd.DataFrame, dict[str, date]]:
+    hoje = hoje or datetime.now().date()  # noqa: DTZ005 - referência de calendário
+    exercicio = exercicio if exercicio is not None else hoje.year
+    if periodo is None:
+        periodo = (hoje.month + 1) // 2 if exercicio == hoje.year else 6
+    exercicio, periodo = _periodo_mais_recente(http, exercicio, periodo)
+    logger.info("SICONFI: exercício %d, bimestre %d", exercicio, periodo)
+
+    # Os entes entregam em datas diferentes: se o bimestre mais recente ainda
+    # está incompleto, coleta também os anteriores até um entregue por todas
+    # as UFs, que é o que os marts publicam (comparação nacional justa).
+    linhas, faltantes = _fetch_periodo(http, exercicio, periodo)
+    completo = (exercicio, periodo)
+    for _ in range(MAX_RECUO_COMPLETO):
+        if not faltantes:
+            break
+        completo = _anterior(*completo)
+        anteriores, faltantes = _fetch_periodo(http, *completo)
+        linhas.extend(anteriores)
     frame = pd.DataFrame(linhas)
+    # o frescor mede a fonte (bimestre mais recente coletado), não o publicado
     referencias = {"siconfi_despesa_funcao": date(exercicio, periodo * 2, 1)}
     return frame, referencias
 

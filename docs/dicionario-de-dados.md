@@ -62,15 +62,15 @@ Tesouro Nacional, de 30 dias atrás até hoje, inclusive). A consulta lê até
 10 páginas por dia; dias com mais resultados ficam incompletos. Sem
 `RADAR_TRANSPARENCIA_API_KEY`, o conector lê a amostra
 `data/samples/transparencia_despesas.csv` (24 documentos de exemplo).
-Se o Parquet já contiver pagamentos da API, o mart soma os dados reais
-e de exemplo por órgão sem distinguir a origem. Grão: documento.
+Grão: documento. Cada ingestão substitui o
+arquivo (janela móvel), para a amostra nunca se misturar aos dados reais. O
+favorecido não é armazenado, pois pode ser pessoa física (ver `SECURITY.md`).
 
 | Coluna | Tipo | Descrição |
 |---|---|---|
 | `documento` | string | Código do documento (UG + gestão + número) — campo `documento` da API |
 | `data_emissao` | datetime | Data de emissão — campo `data` |
 | `orgao` | string | Órgão superior — campo `orgaoSuperior` |
-| `favorecido` | string | Nome do favorecido — campo `nomeFavorecido` |
 | `valor` | float | Valor em reais (≥ 0) |
 
 **Regras de validação (Pandera):** schemas estritos por dataset em
@@ -131,8 +131,9 @@ no ano mais recente de cada fonte.
 
 ### `mart_gastos_uf`
 
-Totais do RREO Anexo 02 por UF no par (exercício, bimestre) mais recente
-com linhas de total empenhado. Grão: UF × linha de total.
+Totais do RREO Anexo 02 por UF no bimestre com linhas de total empenhado
+para o maior número de UFs (o mais recente em caso de empate).
+Grão: UF × linha de total.
 
 | Coluna | Tipo | Descrição |
 |---|---|---|

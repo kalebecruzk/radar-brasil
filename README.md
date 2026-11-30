@@ -52,7 +52,7 @@ flowchart LR
     end
 
     subgraph Pipeline["Pipeline (Python 3.12 + uv)"]
-        CON[Conectores<br/>retry + timeout + cache]
+        CON[Conectores<br/>retry + timeout + cache opcional]
         RAW[(raw/*.parquet<br/>dedupe por chave natural)]
         VAL[Pandera<br/>validação de schema]
     end
@@ -113,10 +113,10 @@ tests/              # pytest, sem rede (MockTransport + fixtures gravadas)
 
 - PIB municipal do IBGE tem defasagem (~2–3 anos); Selic/câmbio são diários —
   as páginas mostram a data de referência de cada série.
-- O SICONFI abrange os estados e o DF, não municípios. UFs sem entrega
-  do RREO para o bimestre selecionado podem ficar fora do painel.
+- O SICONFI abrange os estados e o DF, não municípios. O painel usa o
+  bimestre com maior cobertura de UFs, preferindo o mais recente em caso de empate.
 - A API do Portal da Transparência exige chave. Sem ela, o conector lê
-  a amostra versionada, sem apagar dados já coletados.
+  a amostra versionada e não a mistura com dados de coletas anteriores.
 
 ## Como foi construído
 

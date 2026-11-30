@@ -107,6 +107,8 @@ class DatasetSpec:
     incremental: bool = False
     # sufixos de watermark de séries mensais: o frescor conta do fim do mês
     series_mensais: tuple[str, ...] = ()
+    # snapshot: cada ingestão substitui o arquivo em vez de mesclar
+    substituir: bool = False
 
     def referencia_frescor(self, chave: str, referencia: date) -> date:
         if any(serie in chave for serie in self.series_mensais):

@@ -10,6 +10,8 @@ import httpx
 import pandas as pd
 import pytest
 
+from radar_brasil.connectors import transparencia
+from radar_brasil.connectors.base import IngestContext
 from radar_brasil.connectors.bcb import SourceFormatError
 from radar_brasil.connectors.http import HttpClient
 from radar_brasil.connectors.transparencia import (
@@ -45,7 +47,7 @@ def test_parse_items_api() -> None:
     assert frame.loc[0, "valor"] == pytest.approx(1234.56)
     assert frame.loc[0, "documento"] == "X1"
     assert frame.loc[0, "orgao"] == "Ministério da Saúde"
-    assert frame.loc[0, "favorecido"] == "Fornecedor"
+    assert "favorecido" not in frame.columns
     assert frame.loc[0, "data_emissao"] == pd.Timestamp(2024, 1, 15)
 
 
@@ -124,3 +126,19 @@ def test_fetch_sem_chave_usa_amostra() -> None:
     extracoes = fetch(ctx)
     assert extracoes[0].dataset == "transparencia_despesas"
     assert len(extracoes[0].frame) == 24
+
+
+def test_fetch_api_nao_grava_cache(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A resposta bruta tem o favorecido: não pode ir para o cache HTTP em disco."""
+    settings = Settings(http_cache_dir=tmp_path / "cache", transparencia_api_key="x")
+    clientes: list[HttpClient] = []
+
+    def fake_fetch_api(http: HttpClient) -> pd.DataFrame:
+        clientes.append(http)
+        return pd.DataFrame({"data_emissao": pd.to_datetime(["2026-11-01"])})
+
+    monkeypatch.setattr(transparencia, "_fetch_api", fake_fetch_api)
+    ctx = IngestContext(settings, {})
+    fetch(ctx)
+    ctx.close()
+    assert clientes[0]._config.cache_dir is None
