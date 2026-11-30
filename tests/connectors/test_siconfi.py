@@ -101,9 +101,11 @@ def test_sem_dados_no_ano_recua_para_o_anterior() -> None:
 
 def test_bimestre_incompleto_coleta_o_ultimo_completo() -> None:
     """SP já entregou o 5º bimestre, mas o RJ não: coleta também o 4º."""
+    pedidos: dict[str, set[str]] = {}
 
     def handler(request: httpx.Request) -> httpx.Response:
         periodo, ente = request.url.params["nr_periodo"], request.url.params["id_ente"]
+        pedidos.setdefault(periodo, set()).add(ente)
         if periodo == "6" or (periodo == "5" and ente == "33"):
             return httpx.Response(200, json={"items": []})
         return httpx.Response(200, json=load_fixture("siconfi_rreo_33.json"))
@@ -113,4 +115,7 @@ def test_bimestre_incompleto_coleta_o_ultimo_completo() -> None:
     n_itens = len(load_fixture("siconfi_rreo_33.json")["items"])
     assert len(frame) == n_itens * ((len(UF_IBGE) - 1) + len(UF_IBGE))
     assert refs["siconfi_despesa_funcao"] == date(2026, 8, 1)
+    todas = {str(cod) for cod in UF_IBGE}
+    assert pedidos["5"] == todas and pedidos["4"] == todas
+    assert "3" not in pedidos  # o 4º já é completo: não recua mais
     client.close()
