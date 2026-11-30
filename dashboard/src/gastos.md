@@ -106,8 +106,9 @@ Plot.plot({
 
 > **Nota metodológica:** somente as linhas de função (classificação funcional
 > da Portaria MOG 42/1999), sem as subfunções que as detalham. Usa o último
-> bimestre entregue por todas as UFs; se nenhum recente estiver completo, o
-> título mostra quantas UFs entram na soma.
+> bimestre entregue por todas as UFs; se nenhum estiver completo, usa o de
+> maior cobertura (o mais recente em caso de empate) e o título mostra quantas
+> UFs entram na soma.
 
 ## Portal da Transparência (demonstração)
 
