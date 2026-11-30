@@ -1,0 +1,74 @@
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  # Atualização semanal: domingo 06:00 UTC (03:00 BRT)
+  schedule:
+    - cron: "0 6 * * 0"
+  workflow_dispatch:
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  pipeline:
+    name: Ingestão, transformação e dashboard
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Instalar uv
+        uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+
+      - name: Instalar dependências Python
+        run: uv sync --frozen
+
+      - name: Ingestão (APIs públicas)
+        run: uv run radar ingest
+        env:
+          RADAR_TRANSPARENCIA_API_KEY: ${{ secrets.TRANSPARENCIA_API_KEY }}
+
+      - name: Transformação (dbt deps + build)
+        run: |
+          uv run dbt deps --project-dir dbt --profiles-dir dbt
+          uv run dbt build --project-dir dbt --profiles-dir dbt
+
+      - name: Exportar dados e qualidade
+        run: |
+          uv run radar export
+          uv run radar quality-export
+
+      - name: Instalar Node
+        uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: dashboard/package-lock.json
+
+      - name: Build do dashboard
+        run: |
+          npm ci --prefix dashboard
+          npm run build --prefix dashboard
+        env:
+          RADAR_BASE: "/radar-brasil/"
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: dashboard/dist
+
+      - name: Publicar no GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

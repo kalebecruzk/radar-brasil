@@ -47,5 +47,19 @@ jobs:
           uv run dbt deps --project-dir dbt --profiles-dir dbt
           uv run dbt build --project-dir dbt --profiles-dir dbt
 
-      - name: Exportar qualidade para o dashboard
-        run: uv run radar quality-export
+      - name: Exportar dados e qualidade para o dashboard
+        run: |
+          uv run radar export
+          uv run radar quality-export
+
+      - name: Build do dashboard (smoke test)
+        uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: dashboard/package-lock.json
+
+      - name: npm ci + build
+        run: |
+          npm ci --prefix dashboard
+          npm run build --prefix dashboard

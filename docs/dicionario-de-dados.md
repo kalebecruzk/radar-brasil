@@ -1,44 +1,58 @@
 # Dicionário de dados
 
-Este documento descreve os conjuntos de dados coletados pelo radar-brasil e as tabelas produzidas pelo pipeline: origem, campos, tipos e regras de validação.
+Este documento descreve os conjuntos de dados coletados pelo Radar Brasil e as tabelas produzidas pelo pipeline: origem, campos, tipos e regras de validação.
 
-> **Status:** ainda não há tabelas implementadas. Ao adicionar ou alterar uma fonte ou tabela, copie o modelo abaixo e preencha com os dados reais.
+## Camada raw (`data/raw/*.parquet`)
 
-## Fontes
+### `bcb_sgs`
 
-| Fonte | Órgão | Conjuntos de dados | Frequência de atualização |
-| --- | --- | --- | --- |
-| IBGE | Instituto Brasileiro de Geografia e Estatística | *a definir* | *a definir* |
-| Banco Central | Banco Central do Brasil | *a definir* | *a definir* |
-| Portal da Transparência | Controladoria-Geral da União | *a definir* | *a definir* |
+Séries temporais do Banco Central (API SGS). Grão: série × dia.
 
-## Tabelas
+| Coluna | Tipo | Descrição |
+|---|---|---|
+| `serie` | string | `selic_meta` (432), `ipca_mensal` (433) ou `usd_brl` (1) |
+| `data` | date | Dia da observação |
+| `valor` | float | % a.a. (Selic), % a.m. (IPCA) ou R$/US$ (câmbio); IPCA pode ser negativo |
+| `extraido_em` | datetime | Timestamp da coleta |
 
-*Nenhuma tabela documentada ainda.*
+### `ibge_municipios`
 
----
+Dimensão de municípios (API Localidades do IBGE). Grão: município.
 
-## Modelo de tabela
+| Coluna | Tipo | Descrição |
+|---|---|---|
+| `cod_ibge` | int | Código IBGE de 7 dígitos |
+| `nome` | string | Nome do município |
+| `uf_sigla` | string | Sigla da UF (AC–TO) |
+| `uf_nome` | string | Nome da UF |
+| `regiao` | string | Macrorregião (Norte…Sul) |
 
-Copie esta seção para cada tabela, substituindo os valores de exemplo.
+### `ibge_populacao` / `ibge_pib`
 
-### `nome_da_tabela`
+SIDRA, tabelas 6579 e 5938. Grão: município × ano.
 
-- **Descrição:** o que a tabela representa.
-- **Fonte:** órgão e conjunto de dados de origem (com link para a documentação oficial).
-- **Etapa do pipeline:** coleta | validação | transformação | publicação.
-- **Frequência de atualização:** diária, mensal etc.
-- **Granularidade:** o que cada linha representa (ex.: um município por mês).
-- **Chave primária:** campo(s) que identificam uma linha de forma única.
+| Coluna | Tipo | Descrição |
+|---|---|---|
+| `cod_ibge` | int | Código IBGE de 7 dígitos |
+| `municipio` | string | Nome conforme SIDRA |
+| `ano` | int | Ano de referência |
+| `populacao` | int | População residente estimada |
+| `pib_mil_reais` | float | PIB a preços correntes, em mil reais |
 
-| Campo | Tipo | Obrigatório | Descrição | Exemplo | Origem |
-| --- | --- | --- | --- | --- | --- |
-| `campo` | texto / inteiro / decimal / data / booleano | sim / não | Significado do campo e unidade de medida. | `valor` | Campo de origem na fonte ou regra de cálculo. |
+### `siconfi_despesa_funcao`
 
-**Regras de validação:**
+Tesouro SICONFI, RREO Anexo 02. Grão: UF × exercício × bimestre × rótulo × conta × coluna.
 
-- Regras aplicadas na etapa de validação (ex.: valores não nulos, intervalos aceitos, formatos de data).
+| Coluna | Tipo | Descrição |
+|---|---|---|
+| `cod_ibge` | int | Código UF de 2 dígitos (entes estaduais, esfera E) |
+| `uf` / `instituicao` | string | Sigla e nome do ente |
+| `exercicio` / `periodo` | int | Ano e bimestre (1–6) |
+| `rotulo` | string | Grupo: despesas intra- ou exceto intra-orçamentárias |
+| `cod_conta` / `conta` | string | Código e nome da subfunção ou linha de total |
+| `coluna` | string | Medida (dotação, empenhada, liquidada…) |
+| `valor` | float | Valor em reais |
 
-**Observações:**
+### `transparencia_despesas`
 
-- Limitações conhecidas, mudanças de metodologia na fonte, dados ausentes.
+Docum

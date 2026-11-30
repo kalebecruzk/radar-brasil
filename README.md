@@ -8,7 +8,17 @@ Pipeline automatizado que coleta dados públicos brasileiros (Banco Central,
 IBGE e Tesouro Nacional), valida, transforma com DuckDB + dbt e publica um
 dashboard estático que se atualiza sozinho toda semana.
 
-**Dashboard:** _em publicação (marco M4)_ — GitHub Pages.
+**Dashboard:** https://kalebecruzk.github.io/radar-brasil/
+
+![Panorama econômico](docs/screenshots/home.png)
+
+Quatro páginas em PT-BR — panorama econômico, desigualdade regional, gastos
+públicos e qualidade dos dados — cada gráfico com fonte, data de atualização
+e nota metodológica.
+
+| | |
+|---|---|
+| ![Desigualdade regional](docs/screenshots/desigualdade.png) | ![Gastos públicos](docs/screenshots/gastos.png) |
 
 ## Como rodar em 5 minutos
 
@@ -20,7 +30,8 @@ git clone https://github.com/kalebecruzk/radar-brasil.git
 cd radar-brasil
 make setup          # uv sync + pre-commit
 make ingest         # coleta as fontes -> data/raw/*.parquet
-make transform      # dbt build: raw -> staging -> marts (DuckDB)
+make transform      # dbt deps + build: raw -> staging -> marts (DuckDB)
+uv run radar export # marts -> dashboard/src/data/*.csv
 make test           # testes sem rede, com cobertura
 make serve          # dashboard em http://localhost:3000
 ```
@@ -66,7 +77,9 @@ flowchart LR
 | IBGE — SIDRA | População (t. 6579), PIB municipal (t. 5938) | `apisidra.ibge.gov.br/values/...` | [IBGE](https://www.ibge.gov.br) — uso livre com atribuição |
 | IBGE — Localidades | UFs e municípios | `servicodados.ibge.gov.br/api/v1/localidades` | idem |
 | Tesouro — SICONFI | Despesa por função (RREO) por UF/município | `apidatalake.tesouro.gov.br/ords/siconfi/tt` | Dados públicos do Tesouro Nacional |
-| Portal da Transparência | Gastos federais (opcional, requer chave) | `api.portaltransparencia.gov.br` | CGU — ver [como obter a chave](docs/dicionario-de-dados.md) |
+| Portal da Transparência | Gastos federais (opcional, requer chave) | `api.portaltransparencia.gov.br` | CGU — ver [dicionário de dados](docs/dicionario-de-dados.md) |
+
+Dicionário completo das tabelas raw e marts: [docs/dicionario-de-dados.md](docs/dicionario-de-dados.md).
 
 ## Estrutura
 
