@@ -123,3 +123,26 @@ def test_ipca_frescor_conta_do_fim_do_mes(raw_dir: Path, monkeypatch: pytest.Mon
 def test_fim_do_mes() -> None:
     assert fim_do_mes(date(2026, 2, 1)) == date(2026, 2, 28)
     assert fim_do_mes(date(2026, 12, 1)) == date(2026, 12, 31)
+
+
+def test_transparencia_substitui_amostra(raw_dir: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Ao trocar a amostra pela API, os documentos fictícios não permanecem."""
+    lotes = iter([["DOC-2024-001", "DOC-2024-002"], ["REAL-1"]])
+
+    def fake_fetch(ctx) -> list[Extraction]:
+        docs = next(lotes)
+        frame = pd.DataFrame(
+            {
+                "documento": docs,
+                "data_emissao": pd.to_datetime(["2026-11-01"] * len(docs)),
+                "orgao": ["Ministério da Saúde"] * len(docs),
+                "valor": [10.0] * len(docs),
+            }
+        )
+        return [Extraction("transparencia_despesas", frame, {})]
+
+    monkeypatch.setitem(ingest.FONTES, "transp", fake_fetch)
+    ingest.run_ingest("transp")
+    ingest.run_ingest("transp")
+    lido = read_raw("transparencia_despesas", raw_dir)
+    assert lido is not None and lido["documento"].tolist() == ["REAL-1"]
