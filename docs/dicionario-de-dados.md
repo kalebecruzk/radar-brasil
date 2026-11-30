@@ -58,7 +58,8 @@ Tesouro SICONFI, RREO Anexo 02. Grão: UF × exercício × bimestre × rótulo �
 
 Documentos de pagamento do Poder Executivo Federal (Portal da Transparência,
 `/api-de-dados/despesas/documentos`, fase 3 — pagamento — da gestão 00001,
-Tesouro Nacional, de 30 dias atrás até hoje, inclusive). Sem
+Tesouro Nacional, de 30 dias atrás até hoje, inclusive). A consulta lê até
+10 páginas por dia; dias com mais resultados ficam incompletos. Sem
 `RADAR_TRANSPARENCIA_API_KEY`, o conector lê a amostra
 `data/samples/transparencia_despesas.csv` (24 documentos de exemplo).
 Se o Parquet já contiver pagamentos da API, o mart soma os dados reais
