@@ -126,3 +126,32 @@ def test_cache_corrompido_refaz_requisicao(tmp_path: Path) -> None:
     corrompido.write_text("não é json{", encoding="utf-8")
     assert client.get_json("/dados") == {"ok": 1}
     client.close()
+
+
+def test_http_200_html_waf_falha_como_source_unavailable() -> None:
+    """Regressão: WAF (ex.: BCB/F5) devolve HTTP 200 text/html em vez de JSON."""
+    chamadas = 0
+    html_waf = (
+        '<?xml version="1.0" encoding="pt-br"?>'
+        "<html><head><title>Requisição inválida!</title></head>"
+        "<body>A sua requisição foi rejeitada.</body></html>"
+    )
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        nonlocal chamadas
+        chamadas += 1
+        return httpx.Response(
+            200,
+            text=html_waf,
+            headers={"content-type": "text/html; charset=utf-8"},
+        )
+
+    with (
+        make_client(handler, max_retries=3) as client,
+        pytest.raises(SourceUnavailableError, match="não-JSON") as exc_info,
+    ):
+        client.get_json("/dados/serie/bcdata.sgs.432/dados")
+
+    assert "text/html" in str(exc_info.value)
+    assert "Requisição inválida!" in str(exc_info.value)
+    assert chamadas == 1
