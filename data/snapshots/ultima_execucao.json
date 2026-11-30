@@ -1,0 +1,44 @@
+{
+  "gerado_em": "2026-11-30T22:58:45+00:00",
+  "raw": {
+    "bcb_sgs": 18656,
+    "ibge_municipios": 5571,
+    "ibge_pib": 55700,
+    "ibge_populacao": 55702,
+    "siconfi_despesa_funcao": 49364,
+    "transparencia_despesas": 24
+  },
+  "frescor": {
+    "bcb_sgs.ipca_mensal": "2026-10-01",
+    "bcb_sgs.selic_meta": "2026-11-30",
+    "bcb_sgs.usd_brl": "2026-11-30",
+    "ibge_municipios": "2026-11-30",
+    "ibge_pib": "2023-12-31",
+    "ibge_populacao": "2026-12-31",
+    "siconfi_despesa_funcao": "2026-08-01",
+    "transparencia_despesas": "2024-12-20"
+  },
+  "marts": {
+    "mart_desigualdade_uf": 27,
+    "mart_economia_mensal": 1110,
+    "mart_gastos_funcao_uf": 3370,
+    "mart_gastos_uf": 81,
+    "mart_municipios_desigualdade": 5570,
+    "mart_transparencia_orgao": 3
+  },
+  "indicadores": {
+    "gastos_total_empenhado": 1159171101379.05,
+    "gastos_ufs": 27.0,
+    "ipca_mensal": 0.14,
+    "pib_total_mil_reais": 10943345420.0,
+    "populacao_total": 214211951.0,
+    "selic_meta": 13.75,
+    "transparencia_valor_total": 127924755.2,
+    "usd_brl": 5.5501
+  },
+  "dbt": {
+    "total": 32,
+    "passaram": 32,
+    "falharam": 0
+  }
+}
