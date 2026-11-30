@@ -115,8 +115,8 @@ tests/              # pytest, sem rede (MockTransport + fixtures gravadas)
   as páginas mostram a data de referência de cada série.
 - O SICONFI abrange os estados e o DF, não municípios. O painel usa o
   bimestre com maior cobertura de UFs, preferindo o mais recente em caso de empate.
-- A API do Portal da Transparência exige chave. Sem ela, o conector lê
-  a amostra versionada e não a mistura com dados de coletas anteriores.
+- A API do Portal da Transparência exige chave. Sem ela, a ingestão
+  substitui o Parquet do Portal pela amostra versionada.
 
 ## Como foi construído
 
