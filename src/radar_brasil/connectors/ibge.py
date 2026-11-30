@@ -151,6 +151,7 @@ def fetch(ctx: IngestContext) -> list[Extraction]:
     ano_pib = int(pib["ano"].max())
     return [
         Extraction("ibge_municipios", municipios, {"ibge_municipios": date.today()}),  # noqa: DTZ011
-        Extraction("ibge_populacao", populacao, {"ibge_populacao": date(ano_pop, 12, 31)}),
+        # estimativas de população têm data de referência em 1º de julho
+        Extraction("ibge_populacao", populacao, {"ibge_populacao": date(ano_pop, 7, 1)}),
         Extraction("ibge_pib", pib, {"ibge_pib": date(ano_pib, 12, 31)}),
     ]
