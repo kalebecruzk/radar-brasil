@@ -117,13 +117,7 @@ tests/              # pytest, sem rede (MockTransport + fixtures gravadas)
 
 ## Como foi construído
 
-Este projeto foi desenvolvido com **Devin AI** (Cognition) como agente de
-engenharia: a arquitetura, o código, os testes, o dbt e o dashboard foram
-escritos e iterados por IA em sessões supervisionadas. Um humano definiu o
-escopo, aprovou o plano e os marcos, revisou as decisões de arquitetura
-(ADRs) e validou o resultado final antes de cada merge. Nenhum dado ou
-endpoint foi inventado: todas as fontes foram verificadas ao vivo antes do
-uso, e os testes rodam sem rede sobre respostas gravadas das APIs.
+Este projeto foi desenvolvido majoritariamente por mim, com o suporte do **Devin AI (Cognition)** como ferramenta de assistência durante o processo de engenharia. Fui responsável pela definição do escopo, direcionamento do desenvolvimento, aprovação das etapas e decisões técnicas, além da revisão e validação dos resultados. O Devin AI foi utilizado como apoio na implementação da arquitetura, desenvolvimento do código, criação de testes, configuração do dbt e construção do dashboard. Todo o processo ocorreu de forma supervisionada, com revisões e ajustes ao longo do desenvolvimento. As fontes de dados e os endpoints utilizados foram verificados antes da implementação, e os testes foram estruturados para funcionar sem conexão com a internet, utilizando respostas previamente registradas das APIs.
 
 ## Documentação
 
