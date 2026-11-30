@@ -78,9 +78,10 @@ Plot.plot({
 
 > **Nota metodológica:** grão subfunção (nível mais detalhado do Anexo 02).
 > O anexo lista cada função como subtotal das suas subfunções; aqui só as
-> subfunções entram, então as barras somam o total empenhado da UF sem contar
-> a mesma despesa duas vezes. Linhas "FUxx - Demais Subfunções" agrupam
-> subfunções não discriminadas pelo ente. As 15 maiores da UF selecionada.
+> subfunções entram, para não contar a mesma despesa duas vezes (somadas,
+> todas as subfunções fecham no total empenhado da UF). O gráfico mostra só
+> as 15 maiores, portanto as barras cobrem parte do total. Linhas "FUxx -
+> Demais Subfunções" agrupam subfunções não discriminadas pelo ente.
 
 ## As 12 maiores funções somando todos os estados
 
