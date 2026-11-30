@@ -45,7 +45,7 @@ def test_parse_items_api() -> None:
     assert frame.loc[0, "valor"] == pytest.approx(1234.56)
     assert frame.loc[0, "documento"] == "X1"
     assert frame.loc[0, "orgao"] == "Ministério da Saúde"
-    assert frame.loc[0, "favorecido"] == "Fornecedor"
+    assert "favorecido" not in frame.columns
     assert frame.loc[0, "data_emissao"] == pd.Timestamp(2024, 1, 15)
 
 
