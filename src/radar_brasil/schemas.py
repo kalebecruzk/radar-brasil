@@ -143,7 +143,6 @@ SCHEMA_TRANSPARENCIA = pa.DataFrameSchema(
         "documento": pa.Column(str),
         "data_emissao": pa.Column(pa.DateTime),
         "orgao": pa.Column(str),
-        "favorecido": pa.Column(str),
         "valor": pa.Column(float, Check.ge(0)),
     },
     strict=True,

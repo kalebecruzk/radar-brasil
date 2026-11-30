@@ -56,7 +56,10 @@ def _parse_data(texto: str) -> datetime:
 
 
 def _parse_items(items: list[dict[str, Any]]) -> pd.DataFrame:
-    """Mapeia ``DespesasPorDocumentoDTO`` (OpenAPI oficial) para o schema raw."""
+    """Mapeia ``DespesasPorDocumentoDTO`` (OpenAPI oficial) para o schema raw.
+
+    O favorecido não é armazenado: pode ser pessoa física (ver SECURITY.md).
+    """
     linhas = []
     for item in items:
         try:
@@ -65,7 +68,6 @@ def _parse_items(items: list[dict[str, Any]]) -> pd.DataFrame:
                     "documento": str(item["documento"]),
                     "data_emissao": _parse_data(str(item["data"])),
                     "orgao": str(item["orgaoSuperior"]),
-                    "favorecido": str(item["nomeFavorecido"]),
                     "valor": _parse_valor(item["valor"]),
                 }
             )
