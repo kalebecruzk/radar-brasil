@@ -59,6 +59,7 @@ flowchart LR
         RAW[(raw/*.parquet<br/>deduplicado por chave natural)]
         VAL[Pandera<br/>validação de schema]
         FRESH[Verificação de frescor<br/>na ingestão]
+        WM[(Datas de referência<br/>.watermarks.json)]
     end
 
     subgraph DW["DuckDB + dbt"]
@@ -72,7 +73,7 @@ flowchart LR
     PAGES[GitHub Pages<br/>deploy na main e semanal]
 
     BCB & IBGE & SIF & TRA --> CON --> VAL --> RAW --> STG --> MART
-    CON --> FRESH --> CSV
+    RAW --> FRESH --> WM --> CSV
     STG & MART --> TESTS --> CSV
     MART --> CSV --> DASH --> PAGES
 ```

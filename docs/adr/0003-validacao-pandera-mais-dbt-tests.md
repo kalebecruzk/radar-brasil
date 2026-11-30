@@ -14,12 +14,14 @@ garantias nos modelos analíticos.
 - **Pandera** na ingestão: valida colunas, tipos e domínios dos dados já
   normalizados, antes de gravá-los no Parquet.
 - **Frescor** na ingestão: compara a última referência da fonte com o
-  limite definido para o conjunto ou a série.
+  limite definido para o conjunto ou a série, depois de gravar o Parquet.
+  Se o limite for excedido, a execução falha antes de salvar as novas datas.
 - **Testes dbt** em staging e marts: unicidade (incluindo chaves compostas),
   não nulos, valores aceitos e testes dos modelos de gastos, inclusive a
   comparação das somas por nível com o total empenhado da UF.
 - `radar quality-export` reúne os resultados dos testes dbt e as datas de
-  referência da ingestão em `dashboard/src/data/qualidade.json`.
+  referência persistidas em `.watermarks.json`, não o resultado da
+  checagem de frescor, em `dashboard/src/data/qualidade.json`.
 
 ## Alternativas consideradas
 
