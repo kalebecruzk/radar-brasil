@@ -1,0 +1,7 @@
+radar_brasil:
+  target: dev
+  outputs:
+    dev:
+      type: duckdb
+      path: "{{ env_var('RADAR_DUCKDB_PATH', 'data/radar_brasil.duckdb') }}"
+      threads: 4

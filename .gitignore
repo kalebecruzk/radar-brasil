@@ -1,0 +1,32 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+*.egg-info/
+
+# Dados gerados pelo pipeline (não versionar)
+data/raw/
+data/*.duckdb
+data/*.duckdb.wal
+data/processed/
+dbt/target/
+dbt/dbt_packages/
+dbt/logs/
+
+# Dashboard
+dashboard/node_modules/
+dashboard/dist/
+dashboard/.observablehq/cache/
+
+# Testes e cobertura
+.coverage*
+htmlcov/
+coverage.xml
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Segredos
+.env
+!.env.example
+*.pem
