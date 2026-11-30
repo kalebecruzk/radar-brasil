@@ -1,70 +1,126 @@
-# radar-brasil
+# Radar Brasil
 
-Pipeline automatizado que coleta dados abertos (IBGE, Banco Central, Portal da Transparência), valida, transforma e publica em um dashboard online que se atualiza sozinho.
+[![CI](https://github.com/kalebecruzk/radar-brasil/actions/workflows/ci.yml/badge.svg)](https://github.com/kalebecruzk/radar-brasil/actions/workflows/ci.yml)
+[![Atualização semanal](https://github.com/kalebecruzk/radar-brasil/actions/workflows/deploy.yml/badge.svg)](https://github.com/kalebecruzk/radar-brasil/actions/workflows/deploy.yml)
+[![Licença: MIT](https://img.shields.io/badge/Licença-MIT-green.svg)](LICENSE)
 
-> **Status:** projeto em fase inicial. Ainda não há código; as seções marcadas como *a definir* serão preenchidas à medida que o código for entrando no repositório.
+Pipeline automatizado que coleta dados públicos brasileiros (Banco Central,
+IBGE e Tesouro Nacional), valida, transforma com DuckDB + dbt e publica um
+dashboard estático que se atualiza sozinho toda semana.
 
-## Objetivo
+**Dashboard:** _em publicação (marco M4)_ — GitHub Pages.
 
-Reunir dados públicos brasileiros de diferentes fontes oficiais em um só lugar, garantindo que estejam validados e atualizados, e apresentá-los em um dashboard online que se atualiza automaticamente, sem intervenção manual.
+## Como rodar em 5 minutos
 
-## Fontes de dados planejadas
+Pré-requisitos: [uv](https://docs.astral.sh/uv/) e, só para o dashboard,
+Node.js ≥ 20.
 
-| Fonte | Órgão | Status |
-| --- | --- | --- |
-| IBGE | Instituto Brasileiro de Geografia e Estatística | Planejada |
-| Banco Central | Banco Central do Brasil | Planejada |
-| Portal da Transparência | Controladoria-Geral da União | Planejada |
+```bash
+git clone https://github.com/kalebecruzk/radar-brasil.git
+cd radar-brasil
+make setup          # uv sync + pre-commit
+make ingest         # coleta as fontes -> data/raw/*.parquet
+make transform      # dbt build: raw -> staging -> marts (DuckDB)
+make test           # testes sem rede, com cobertura
+make serve          # dashboard em http://localhost:3000
+```
 
-Os conjuntos de dados, endpoints e frequências de atualização de cada fonte serão documentados no [dicionário de dados](docs/dicionario-de-dados.md) quando a coleta for implementada.
-
-## Como funciona
-
-O pipeline é organizado em quatro etapas:
-
-1. **Coleta** — busca os dados nas fontes oficiais.
-2. **Validação** — verifica a integridade e a consistência dos dados coletados.
-3. **Transformação** — padroniza e prepara os dados para consulta.
-4. **Publicação** — atualiza o dashboard online.
-
-Detalhes de cada etapa: *a definir*.
+Sem `make`? Rode os comandos internos direto (`uv run radar ingest`, etc.).
+Tudo também funciona via Docker: `make docker-build`.
 
 ## Arquitetura
 
-*A definir.* As decisões de arquitetura são registradas em [`docs/adr/`](docs/adr/).
+```mermaid
+flowchart LR
+    subgraph Fontes
+        BCB[Banco Central<br/>SGS: Selic, IPCA, USD]
+        IBGE[IBGE<br/>SIDRA + Localidades]
+        SIF[SICONFI / Tesouro<br/>RREO despesa por função]
+        TRA[Portal da Transparência<br/>opcional, com chave]
+    end
 
-## Dashboard
+    subgraph Pipeline["Pipeline (Python 3.12 + uv)"]
+        CON[Conectores<br/>retry + timeout + cache]
+        RAW[(raw/*.parquet<br/>idempotente + incremental)]
+        VAL[Pandera<br/>validação de schema]
+    end
 
-*A definir.* Link e capturas de tela serão adicionados quando o dashboard for publicado.
+    subgraph DW["DuckDB + dbt"]
+        STG[staging]
+        MART[marts]
+        TESTS[dbt tests + freshness]
+    end
 
-## Como executar localmente
+    DASH[Observable Framework<br/>site estático]
+    PAGES[GitHub Pages<br/>deploy semanal]
 
-*A definir.* Pré-requisitos, instalação e comandos serão adicionados junto com o código.
+    BCB & IBGE & SIF & TRA --> CON --> VAL --> RAW --> STG --> MART --> DASH --> PAGES
+    STG & MART --> TESTS --> DASH
+```
 
-## Agendamento e atualização automática
+## Fontes de dados
 
-*A definir.*
+| Fonte | Dados | Endpoint | Licença |
+|---|---|---|---|
+| Banco Central — SGS | Selic (432), IPCA (433), USD/BRL (1) | `api.bcb.gov.br/dados/serie/bcdata.sgs.*` | [Dados abertos BCB](https://dadosabertos.bcb.gov.br) — uso livre com atribuição |
+| IBGE — SIDRA | População (t. 6579), PIB municipal (t. 5938) | `apisidra.ibge.gov.br/values/...` | [IBGE](https://www.ibge.gov.br) — uso livre com atribuição |
+| IBGE — Localidades | UFs e municípios | `servicodados.ibge.gov.br/api/v1/localidades` | idem |
+| Tesouro — SICONFI | Despesa por função (RREO) por UF/município | `apidatalake.tesouro.gov.br/ords/siconfi/tt` | Dados públicos do Tesouro Nacional |
+| Portal da Transparência | Gastos federais (opcional, requer chave) | `api.portaltransparencia.gov.br` | CGU — ver [como obter a chave](docs/dicionario-de-dados.md) |
 
-## Estrutura do repositório
+## Estrutura
 
 ```
-.
-├── CHANGELOG.md               # histórico de mudanças
-├── docs/
-│   ├── adr/                   # registros de decisões de arquitetura (ADRs)
-│   └── dicionario-de-dados.md # descrição das tabelas e campos
-├── LICENSE
-└── README.md
+src/radar_brasil/   # conectores, ingestão, qualidade (Python 3.12, mypy strict)
+dbt/                # projeto dbt-duckdb (staging -> marts + testes)
+dashboard/          # Observable Framework (4 páginas, PT-BR)
+data/samples/       # amostras versionadas (fallback sem chave de API)
+docs/adr/           # decisões de arquitetura
+docs/               # dicionário de dados, metodologia
+tests/              # pytest, sem rede (MockTransport + fixtures gravadas)
 ```
+
+## Decisões técnicas
+
+- **DuckDB + dbt-duckdb:** warehouse embarcado, zero infra, SQL de verdade;
+  Parquet como camada física. [ADR 0001](docs/adr/0001-dashboard-observable-framework.md).
+- **Observable Framework:** dashboard estático bonito com loaders desacoplados.
+- **SICONFI para gastos:** API sem chave → pipeline semanal autônomo.
+  [ADR 0002](docs/adr/0002-gastos-siconfi-transparencia-opcional.md).
+- **Pandera + dbt tests:** validação na borda e no núcleo.
+  [ADR 0003](docs/adr/0003-validacao-pandera-mais-dbt-tests.md).
+- **Ingestão incremental:** watermark por fonte; re-rodar não duplica
+  (dedupe por chave natural).
+
+## Limitações conhecidas
+
+- PIB municipal do IBGE tem defasagem (~2 anos); Selic/câmbio são diários —
+  as páginas mostram a data de referência de cada série.
+- SICONFI depende dos entes submeterem o RREO; municípios pequenos podem
+  atrasar — sinalizado na página de qualidade.
+- Portal da Transparência é geo-bloqueado em algumas redes e exige chave —
+  por isso é opcional e roda com amostras sem a chave.
+
+## Como foi construído
+
+Este projeto foi desenvolvido com **Devin AI** (Cognition) como agente de
+engenharia: a arquitetura, o código, os testes, o dbt e o dashboard foram
+escritos e iterados por IA em sessões supervisionadas. Um humano definiu o
+escopo, aprovou o plano e os marcos, revisou as decisões de arquitetura
+(ADRs) e validou o resultado final antes de cada merge. Nenhum dado ou
+endpoint foi inventado: todas as fontes foram verificadas ao vivo antes do
+uso, e os testes rodam sem rede sobre respostas gravadas das APIs.
 
 ## Documentação
 
-- [Dicionário de dados](docs/dicionario-de-dados.md) — tabelas, campos, tipos e origem de cada dado.
-- [Decisões de arquitetura (ADRs)](docs/adr/) — o que foi decidido, quando e por quê.
-- [Changelog](CHANGELOG.md) — mudanças relevantes de cada versão.
+- [Dicionário de dados](docs/dicionario-de-dados.md): tabelas, campos, tipos e origem de cada dado.
+- [Decisões de arquitetura (ADRs)](docs/adr/): o que foi decidido, quando e por quê.
+- [Changelog](CHANGELOG.md): mudanças relevantes de cada versão.
 
-Ao abrir um PR que altere uma fonte de dados, uma tabela ou o dashboard, atualize também a documentação correspondente.
+Ao abrir um PR que altere uma fonte de dados, uma tabela ou o dashboard,
+atualize também a documentação correspondente.
 
 ## Licença
 
-Distribuído sob a licença MIT. Veja [LICENSE](LICENSE).
+MIT — veja [LICENSE](LICENSE). Os dados pertencem às respectivas fontes
+públicas (atribuição exigida conforme a tabela acima).

@@ -1,0 +1,41 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  qualidade:
+    name: Lint, tipos e testes
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Instalar uv
+        uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+
+      - name: Instalar dependências
+        run: uv sync --frozen
+
+      - name: Ruff (lint + formato)
+        run: |
+          uv run ruff check .
+          uv run ruff format --check .
+
+      - name: mypy (tipagem estrita)
+        run: uv run mypy
+
+      - name: Testes com cobertura
+        run: |
+          uv run pytest --cov=radar_brasil --cov-report=term-missing --cov-report=xml
+          uv run pytest tests/connectors --cov=radar_brasil.connectors --cov-fail-under=80
+
+      - name: dbt build (staging + marts + testes)
+        run: uv run dbt build --project-dir dbt --profiles-dir dbt
