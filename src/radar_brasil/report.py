@@ -174,6 +174,13 @@ def compare_snapshots(
 
     ind_ant: dict[str, float] = anterior.get("indicadores", {})
     ind_atu: dict[str, float] = atual.get("indicadores", {})
+    frescor_ant: dict[str, str] = anterior.get("frescor", {})
+    frescor_atu: dict[str, str] = atual.get("frescor", {})
+    mudou_bimestre_siconfi = (
+        frescor_ant.get("siconfi_despesa_funcao") is not None
+        and frescor_atu.get("siconfi_despesa_funcao") is not None
+        and frescor_ant.get("siconfi_despesa_funcao") != frescor_atu.get("siconfi_despesa_funcao")
+    )
     indicadores_delta: dict[str, dict[str, float | None]] = {}
     for nome in sorted(set(ind_ant) | set(ind_atu)):
         v_ant = ind_ant.get(nome)
@@ -181,7 +188,8 @@ def compare_snapshots(
         pct: float | None = None
         if v_ant is not None and v_atu is not None and v_ant != 0:
             pct = round((v_atu - v_ant) / abs(v_ant) * 100.0, 2)
-            if abs(pct) > limiar_variacao_pct:
+            ignorar_alerta = nome == "gastos_total_empenhado" and mudou_bimestre_siconfi
+            if abs(pct) > limiar_variacao_pct and not ignorar_alerta:
                 alertas.append(
                     f"indicador.{nome}: variação atípica de {pct:+.2f}% ({v_ant} -> {v_atu})"
                 )

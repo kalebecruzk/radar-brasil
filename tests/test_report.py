@@ -158,3 +158,24 @@ def test_cli_report_le_baseline_antes_de_sobrescrever_out(
     assert payload["comparacao"]["raw_deltas"]["ibge_municipios"]["delta"] == -571
     assert any("queda" in a for a in payload["comparacao"]["alertas"])
     assert json.loads(arquivo.read_text(encoding="utf-8"))["raw"]["ibge_municipios"] == 5000
+
+
+def test_compare_snapshots_ignora_alerta_gastos_ao_mudar_bimestre() -> None:
+    anterior = {
+        "raw": {},
+        "frescor": {"siconfi_despesa_funcao": "2026-08-01"},
+        "marts": {},
+        "indicadores": {"gastos_total_empenhado": 1_000_000.0},
+        "dbt": {"total": 34, "passaram": 34, "falharam": 0},
+    }
+    atual = {
+        "raw": {},
+        "frescor": {"siconfi_despesa_funcao": "2026-10-01"},
+        "marts": {},
+        "indicadores": {"gastos_total_empenhado": 1_350_000.0},
+        "dbt": {"total": 34, "passaram": 34, "falharam": 0},
+    }
+
+    diff = compare_snapshots(anterior, atual)
+    assert diff["indicadores_delta"]["gastos_total_empenhado"]["variacao_pct"] == 35.0
+    assert diff["alertas"] == []
