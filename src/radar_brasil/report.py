@@ -36,7 +36,11 @@ def _resumir_dbt(run_results_path: Path) -> dict[str, int]:
     if not run_results_path.exists():
         return {"total": 0, "passaram": 0, "falharam": 0}
     dados: dict[str, Any] = json.loads(run_results_path.read_text(encoding="utf-8"))
-    testes = [r for r in dados.get("results", []) if r.get("unique_id", "").startswith("test.")]
+    testes = [
+        r
+        for r in dados.get("results", [])
+        if r.get("unique_id", "").startswith(("test.", "unit_test."))
+    ]
     passaram = sum(1 for t in testes if t.get("status") == "pass")
     return {"total": len(testes), "passaram": passaram, "falharam": len(testes) - passaram}
 

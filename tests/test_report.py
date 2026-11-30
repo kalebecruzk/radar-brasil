@@ -69,6 +69,7 @@ def test_build_snapshot_consolida_raw_marts_e_dbt(tmp_path: Path) -> None:
                 "results": [
                     {"unique_id": "test.radar_brasil.t1", "status": "pass"},
                     {"unique_id": "test.radar_brasil.t2", "status": "pass"},
+                    {"unique_id": "unit_test.radar_brasil.u1", "status": "pass"},
                     {"unique_id": "model.radar_brasil.m1", "status": "success"},
                 ]
             }
@@ -83,7 +84,7 @@ def test_build_snapshot_consolida_raw_marts_e_dbt(tmp_path: Path) -> None:
     assert snap["indicadores"]["selic_meta"] == 13.75
     assert snap["indicadores"]["usd_brl"] == 5.55
     assert snap["indicadores"]["gastos_ufs"] == 1.0
-    assert snap["dbt"] == {"total": 2, "passaram": 2, "falharam": 0}
+    assert snap["dbt"] == {"total": 3, "passaram": 3, "falharam": 0}
 
 
 def test_compare_snapshots_sem_alertas_em_variacao_normal() -> None:
