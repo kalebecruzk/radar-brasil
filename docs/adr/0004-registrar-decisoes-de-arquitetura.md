@@ -1,4 +1,4 @@
-# 0001. Registrar decisões de arquitetura
+# 0004. Registrar decisões de arquitetura
 
 - **Status:** Aceito
 - **Data:** 2026-11-30

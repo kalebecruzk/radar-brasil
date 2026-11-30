@@ -15,4 +15,7 @@ ADRs não são apagados: quando uma decisão muda, crie um novo ADR e marque o a
 
 | Nº | Título | Status | Data |
 | --- | --- | --- | --- |
-| [0001](0001-registrar-decisoes-de-arquitetura.md) | Registrar decisões de arquitetura | Aceito | 2026-11-30 |
+| [0001](0001-dashboard-observable-framework.md) | Dashboard estático com Observable Framework | Aceito | 2026-11-30 |
+| [0002](0002-gastos-siconfi-transparencia-opcional.md) | Gastos públicos: SICONFI como fonte principal | Aceito | 2026-11-30 |
+| [0003](0003-validacao-pandera-mais-dbt-tests.md) | Qualidade de dados: Pandera + testes do dbt | Aceito | 2026-11-30 |
+| [0004](0004-registrar-decisoes-de-arquitetura.md) | Registrar decisões de arquitetura | Aceito | 2026-11-30 |
