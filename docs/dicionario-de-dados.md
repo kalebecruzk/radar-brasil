@@ -1,5 +1,7 @@
 # Dicionário de dados
 
+Este documento descreve os conjuntos de dados coletados pelo Radar Brasil e as tabelas produzidas pelo pipeline: origem, campos, tipos e regras de validação.
+
 ## Camada raw (`data/raw/*.parquet`)
 
 ### `bcb_sgs`
@@ -53,31 +55,4 @@ Tesouro SICONFI, RREO Anexo 02. Grão: UF × exercício × bimestre × rótulo �
 
 ### `transparencia_despesas`
 
-Documentos de despesa federal — API do Portal da Transparência ou amostra local.
-
-| Coluna | Tipo | Descrição |
-|---|---|---|
-| `documento` | string | Número do documento |
-| `data_emissao` | date | Data de emissão |
-| `orgao` | string | Órgão emissor |
-| `favorecido` | string | Favorecido |
-| `valor` | float | Valor em reais |
-
-## Marts (DuckDB → `dashboard/src/data/*.csv`)
-
-| Tabela | Grão | Conteúdo |
-|---|---|---|
-| `mart_economia_mensal` | indicador × mês | Média e valor de fim de mês das séries BCB |
-| `mart_desigualdade_uf` | UF | PIB, população, PIB per capita, share nacional, ranking e quartil |
-| `mart_municipios_desigualdade` | município | PIB per capita e quartil dentro da UF |
-| `mart_gastos_uf` | UF × linha de total | Empenhado total, intra e exceto intra-orçamentário (exercício/bimestre mais recente) |
-| `mart_gastos_funcao_uf` | UF × subfunção | Empenhado por subfunção e share na UF |
-| `mart_transparencia_orgao` | órgão | Totais de documentos e valores |
-
-## `qualidade.json`
-
-| Campo | Descrição |
-|---|---|
-| `gerado_em` | Timestamp da exportação |
-| `dbt.testes[]` | Nome, status, falhas e tempo de cada teste dbt |
-| `frescor[]` | Dataset e referência mais recente (watermark) |
+Docum

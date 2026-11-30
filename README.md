@@ -124,6 +124,15 @@ escopo, aprovou o plano e os marcos, revisou as decisões de arquitetura
 endpoint foi inventado: todas as fontes foram verificadas ao vivo antes do
 uso, e os testes rodam sem rede sobre respostas gravadas das APIs.
 
+## Documentação
+
+- [Dicionário de dados](docs/dicionario-de-dados.md): tabelas, campos, tipos e origem de cada dado.
+- [Decisões de arquitetura (ADRs)](docs/adr/): o que foi decidido, quando e por quê.
+- [Changelog](CHANGELOG.md): mudanças relevantes de cada versão.
+
+Ao abrir um PR que altere uma fonte de dados, uma tabela ou o dashboard,
+atualize também a documentação correspondente.
+
 ## Licença
 
 MIT — veja [LICENSE](LICENSE). Os dados pertencem às respectivas fontes
