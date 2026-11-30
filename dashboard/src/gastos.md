@@ -83,11 +83,11 @@ Plot.plot({
 > as 15 maiores, portanto as barras cobrem parte do total. Linhas "FUxx -
 > Demais Subfunções" agrupam subfunções não discriminadas pelo ente.
 
-## As 12 maiores funções somando todos os estados
+## As 12 maiores funções somando os estados
 
 ```js
 Plot.plot({
-  title: `Funções com maior despesa empenhada — todos os estados (${exercicio})`,
+  title: `Funções com maior despesa empenhada — ${ufsLista.length} de 27 UFs (${exercicio})`,
   marginLeft: 190,
   x: {label: "R$ bilhões", grid: true},
   y: {label: null},
@@ -105,7 +105,9 @@ Plot.plot({
 **Fonte:** Tesouro Nacional — SICONFI, RREO Anexo 02, ${periodo}º bimestre de ${exercicio}.
 
 > **Nota metodológica:** somente as linhas de função (classificação funcional
-> da Portaria MOG 42/1999), sem as subfunções que as detalham.
+> da Portaria MOG 42/1999), sem as subfunções que as detalham. Usa o último
+> bimestre entregue por todas as UFs; se nenhum recente estiver completo, o
+> título mostra quantas UFs entram na soma.
 
 ## Portal da Transparência (demonstração)
 
