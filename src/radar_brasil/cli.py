@@ -5,6 +5,7 @@ from __future__ import annotations
 import typer
 
 from radar_brasil import __version__
+from radar_brasil.export import export_marts
 from radar_brasil.ingest import run_ingest
 from radar_brasil.quality import export_quality_results
 from radar_brasil.settings import get_settings
@@ -62,3 +63,9 @@ def ingest(
 def quality_export() -> None:
     """Exporta o resultado dos testes de qualidade para o dashboard."""
     export_quality_results()
+
+
+@app.command()
+def export() -> None:
+    """Exporta os marts do DuckDB para CSVs do dashboard."""
+    export_marts()
