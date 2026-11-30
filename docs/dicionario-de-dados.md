@@ -83,9 +83,11 @@ Documentos de pagamento do Poder Executivo Federal (Portal da Transparência,
 `/api-de-dados/despesas/documentos`, fase 3 — pagamento — da gestão 00001,
 Tesouro Nacional, de 30 dias atrás até hoje, inclusive). A coleta consulta
 cada dia em até 10 páginas; dias que atingem esse limite podem ficar
-incompletos. Sem `RADAR_TRANSPARENCIA_API_KEY`, a fonte é a
+incompletos. Sem `RADAR_TRANSPARENCIA_API_KEY`, o conector lê a
 [amostra versionada](../data/samples/transparencia_despesas.csv)
-(24 documentos de exemplo). Grão: documento.
+(24 documentos de exemplo). O Parquet mantém documentos de coletas
+anteriores: se já contiver dados da API, o mart agrega as duas origens sem
+distingui-las. Grão: documento.
 
 | Coluna | Tipo | Descrição |
 |---|---|---|

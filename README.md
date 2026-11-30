@@ -7,7 +7,7 @@
 Pipeline automatizado que coleta dados públicos do Banco Central, do IBGE e
 do Tesouro Nacional, valida com Pandera, transforma com DuckDB + dbt e
 publica um dashboard estático. O Portal da Transparência é uma fonte
-opcional; sem chave, o painel usa uma amostra versionada.
+opcional; sem chave, o conector lê uma amostra versionada.
 
 **Dashboard:** https://kalebecruzk.github.io/radar-brasil/
 
@@ -124,8 +124,9 @@ tests/              # pytest, sem rede (MockTransport + fixtures gravadas)
 - A coleta do SICONFI não inclui municípios. UFs sem entrega no bimestre
   selecionado podem ficar ausentes dos gráficos.
 - A API do Portal da Transparência exige a chave `RADAR_TRANSPARENCIA_API_KEY`
-  (secret `TRANSPARENCIA_API_KEY` no GitHub Actions). Sem ela, a amostra não
-  representa o universo dos pagamentos federais.
+  (secret `TRANSPARENCIA_API_KEY` no GitHub Actions). Se já houver
+  pagamentos reais no Parquet, remover a chave não os apaga: a amostra
+  pode aparecer junto com eles no painel.
 
 ## Como foi construído
 
