@@ -95,13 +95,27 @@ class HttpClient:
             return None
         return cached
 
-    def _fetch(self, url: str, params: dict[str, Any] | None) -> JsonPayload:
+    def _fetch(
+        self, url: str, params: dict[str, Any] | None, empty_on_404: bool = False
+    ) -> JsonPayload:
         response = self._client.get(url, params=params)
+        if empty_on_404 and response.status_code == httpx.codes.NOT_FOUND:
+            return []
         response.raise_for_status()
         return cast(JsonPayload, response.json())
 
-    def get_json(self, url: str, params: dict[str, Any] | None = None) -> JsonPayload:
-        """GET esperando JSON, com cache e retry. Falha limpa via SourceUnavailableError."""
+    def get_json(
+        self,
+        url: str,
+        params: dict[str, Any] | None = None,
+        *,
+        empty_on_404: bool = False,
+    ) -> JsonPayload:
+        """GET esperando JSON, com cache e retry. Falha limpa via SourceUnavailableError.
+
+        ``empty_on_404`` trata HTTP 404 como "sem dados" (comportamento da SGS,
+        que responde 404 quando a série não tem valores no período).
+        """
         cache_path = self._cache_path(url, params)
         if cache_path is not None and cache_path.exists():
             cached = self._read_cache(cache_path)
@@ -117,7 +131,7 @@ class HttpClient:
         )(self._fetch)
 
         try:
-            payload: JsonPayload = request(url, params)
+            payload: JsonPayload = request(url, params, empty_on_404)
         except (httpx.TransportError, httpx.HTTPStatusError) as exc:
             raise SourceUnavailableError(f"Falha ao consultar {url}: {exc}") from exc
 

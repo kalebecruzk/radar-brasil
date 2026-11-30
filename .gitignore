@@ -5,7 +5,9 @@ __pycache__/
 *.egg-info/
 
 # Dados gerados pelo pipeline (não versionar)
+data/.http_cache/
 data/raw/
+data/.watermarks.json
 data/*.duckdb
 data/*.duckdb.wal
 data/processed/
