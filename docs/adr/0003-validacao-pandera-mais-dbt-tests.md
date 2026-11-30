@@ -11,11 +11,15 @@ garantias nos modelos analíticos.
 
 ## Decisão
 
-- **Pandera** nos conectores: valida schema (colunas, tipos, domínios) do
-  payload antes de gravar o Parquet — quebra rápida e explícita se a API mudar.
-- **dbt tests** (`unique`, `not_null`, `accepted_values`, `relationships` e
-  `freshness` de sources) nas camadas staging/marts.
-- Resultado dos testes exportado para `dashboard/src/data/qualidade.json`.
+- **Pandera** na ingestão: valida colunas, tipos e domínios dos dados já
+  normalizados, antes de gravá-los no Parquet.
+- **Frescor** na ingestão: compara a última referência da fonte com o
+  limite definido para o conjunto ou a série.
+- **Testes dbt** em staging e marts: unicidade (incluindo chaves compostas),
+  não nulos, valores aceitos e testes dos modelos de gastos, inclusive a
+  comparação das somas por nível com o total empenhado da UF.
+- `radar quality-export` reúne os resultados dos testes dbt e as datas de
+  referência da ingestão em `dashboard/src/data/qualidade.json`.
 
 ## Alternativas consideradas
 

@@ -4,26 +4,28 @@
 [![Atualização semanal](https://github.com/kalebecruzk/radar-brasil/actions/workflows/deploy.yml/badge.svg)](https://github.com/kalebecruzk/radar-brasil/actions/workflows/deploy.yml)
 [![Licença: MIT](https://img.shields.io/badge/Licença-MIT-green.svg)](LICENSE)
 
-Pipeline automatizado que coleta dados públicos brasileiros (Banco Central,
-IBGE e Tesouro Nacional), valida, transforma com DuckDB + dbt e publica um
-dashboard estático que se atualiza sozinho toda semana.
+Pipeline automatizado que coleta dados públicos do Banco Central, do IBGE e
+do Tesouro Nacional, valida com Pandera, transforma com DuckDB + dbt e
+publica um dashboard estático. O Portal da Transparência é uma fonte
+opcional; sem chave, o painel usa uma amostra versionada.
 
 **Dashboard:** https://kalebecruzk.github.io/radar-brasil/
 
 ![Panorama econômico](docs/screenshots/home.png)
 
-Quatro páginas em PT-BR — panorama econômico, desigualdade regional, gastos
-públicos e qualidade dos dados — cada gráfico com fonte, data de atualização
-e nota metodológica.
+Quatro páginas em PT-BR: panorama econômico, desigualdade regional, gastos
+públicos e qualidade dos dados. A página de gastos separa as 15 maiores
+subfunções da UF selecionada das 12 maiores funções no conjunto dos estados,
+sem somar os dois níveis.
 
 | | |
 |---|---|
 | ![Desigualdade regional](docs/screenshots/desigualdade.png) | ![Gastos públicos](docs/screenshots/gastos.png) |
 
-## Como rodar em 5 minutos
+## Como rodar localmente
 
-Pré-requisitos: [uv](https://docs.astral.sh/uv/) e, só para o dashboard,
-Node.js ≥ 20.
+Pré-requisitos: [uv](https://docs.astral.sh/uv/) (o pipeline usa Python 3.12)
+e, só para o dashboard, Node.js 22 (versão usada no CI).
 
 ```bash
 git clone https://github.com/kalebecruzk/radar-brasil.git
@@ -37,8 +39,9 @@ make test           # testes sem rede, com cobertura
 make serve          # dashboard em http://localhost:3000
 ```
 
-Sem `make`? Rode os comandos internos direto (`uv run radar ingest`, etc.).
-Tudo também funciona via Docker: `make docker-build`.
+Sem `make`? Rode os comandos equivalentes no [Makefile](Makefile). O
+`make docker-build` gera a imagem do pipeline Python/dbt; o dashboard é
+construído separadamente com Node.js.
 
 ## Arquitetura
 
@@ -53,34 +56,39 @@ flowchart LR
 
     subgraph Pipeline["Pipeline (Python 3.12 + uv)"]
         CON[Conectores<br/>retry + timeout + cache]
-        RAW[(raw/*.parquet<br/>idempotente + incremental)]
+        RAW[(raw/*.parquet<br/>deduplicado por chave natural)]
         VAL[Pandera<br/>validação de schema]
+        FRESH[Verificação de frescor<br/>na ingestão]
     end
 
     subgraph DW["DuckDB + dbt"]
         STG[staging]
         MART[marts]
-        TESTS[dbt tests + freshness]
+        TESTS[Testes dbt]
     end
 
+    CSV[CLI radar<br/>CSVs e qualidade.json]
     DASH[Observable Framework<br/>site estático]
-    PAGES[GitHub Pages<br/>deploy semanal]
+    PAGES[GitHub Pages<br/>deploy na main e semanal]
 
-    BCB & IBGE & SIF & TRA --> CON --> VAL --> RAW --> STG --> MART --> DASH --> PAGES
-    STG & MART --> TESTS --> DASH
+    BCB & IBGE & SIF & TRA --> CON --> VAL --> RAW --> STG --> MART
+    CON --> FRESH --> CSV
+    STG & MART --> TESTS --> CSV
+    MART --> CSV --> DASH --> PAGES
 ```
 
 ## Fontes de dados
 
 | Fonte | Dados | Endpoint | Licença |
 |---|---|---|---|
-| Banco Central — SGS | Selic (432), IPCA (433), USD/BRL (1) | `api.bcb.gov.br/dados/serie/bcdata.sgs.*` | [Dados abertos BCB](https://dadosabertos.bcb.gov.br) — uso livre com atribuição |
+| Banco Central — SGS | Selic (432), IPCA (433), USD/BRL (1) | `api.bcb.gov.br/dados/serie/bcdata.sgs.{codigo}/dados` | [Dados abertos BCB](https://dadosabertos.bcb.gov.br) — uso livre com atribuição |
 | IBGE — SIDRA | População (t. 6579), PIB municipal (t. 5938) | `apisidra.ibge.gov.br/values/...` | [IBGE](https://www.ibge.gov.br) — uso livre com atribuição |
-| IBGE — Localidades | UFs e municípios | `servicodados.ibge.gov.br/api/v1/localidades` | idem |
-| Tesouro — SICONFI | Despesa por função (RREO) por UF/município | `apidatalake.tesouro.gov.br/ords/siconfi/tt` | Dados públicos do Tesouro Nacional |
-| Portal da Transparência | Gastos federais (opcional, requer chave) | `api.portaldatransparencia.gov.br` | CGU — ver [dicionário de dados](docs/dicionario-de-dados.md) |
+| IBGE — Localidades | Municípios, com UF e região | `servicodados.ibge.gov.br/api/v1/localidades/municipios` | idem |
+| Tesouro — SICONFI | Despesa por função e subfunção (RREO Anexo 02) dos entes estaduais e do DF | `apidatalake.tesouro.gov.br/ords/siconfi/tt/rreo` | Dados públicos do Tesouro Nacional |
+| Portal da Transparência | Documentos de pagamento da gestão 00001 (opcional, requer chave) | `api.portaldatransparencia.gov.br/api-de-dados/despesas/documentos` | CGU — ver [dicionário de dados](docs/dicionario-de-dados.md#transparencia_despesas) |
 
-Dicionário completo das tabelas raw e marts: [docs/dicionario-de-dados.md](docs/dicionario-de-dados.md).
+[Dicionário de dados](docs/dicionario-de-dados.md): contratos de ingestão,
+tabelas e arquivos exportados.
 
 ## Estrutura
 
@@ -96,24 +104,28 @@ tests/              # pytest, sem rede (MockTransport + fixtures gravadas)
 
 ## Decisões técnicas
 
-- **DuckDB + dbt-duckdb:** warehouse embarcado, zero infra, SQL de verdade;
-  Parquet como camada física. [ADR 0001](docs/adr/0001-dashboard-observable-framework.md).
-- **Observable Framework:** dashboard estático bonito com loaders desacoplados.
+- **DuckDB + dbt-duckdb:** warehouse local que transforma os Parquets em
+  views de staging e tabelas analíticas.
+- **Observable Framework:** dashboard estático que lê CSVs e o JSON de
+  qualidade exportados pela CLI. [ADR 0001](docs/adr/0001-dashboard-observable-framework.md).
 - **SICONFI para gastos:** API sem chave → pipeline semanal autônomo.
   [ADR 0002](docs/adr/0002-gastos-siconfi-transparencia-opcional.md).
 - **Pandera + dbt tests:** validação na borda e no núcleo.
   [ADR 0003](docs/adr/0003-validacao-pandera-mais-dbt-tests.md).
-- **Ingestão incremental:** watermark por fonte; re-rodar não duplica
-  (dedupe por chave natural).
+- **Ingestão idempotente:** deduplicação por chave natural; só o SGS usa
+  watermarks para buscar dados incrementais, série por série.
+- **Publicação:** GitHub Pages a cada push na `main`, aos domingos às
+  06:00 UTC e por acionamento manual.
 
 ## Limitações conhecidas
 
-- PIB municipal do IBGE tem defasagem (~2 anos); Selic/câmbio são diários —
-  as páginas mostram a data de referência de cada série.
-- SICONFI depende dos entes submeterem o RREO; municípios pequenos podem
-  atrasar — sinalizado na página de qualidade.
-- Portal da Transparência é geo-bloqueado em algumas redes e exige chave —
-  por isso é opcional e roda com amostras sem a chave.
+- PIB municipal do IBGE tem defasagem de cerca de dois a três anos; a
+  população e o PIB podem ter anos de referência diferentes.
+- A coleta do SICONFI não inclui municípios. UFs sem entrega no bimestre
+  selecionado podem ficar ausentes dos gráficos.
+- A API do Portal da Transparência exige a chave `RADAR_TRANSPARENCIA_API_KEY`
+  (secret `TRANSPARENCIA_API_KEY` no GitHub Actions). Sem ela, a amostra não
+  representa o universo dos pagamentos federais.
 
 ## Como foi construído
 

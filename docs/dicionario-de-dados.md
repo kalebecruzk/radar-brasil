@@ -1,17 +1,27 @@
 # Dicionário de dados
 
-Este documento descreve os conjuntos de dados coletados pelo Radar Brasil e as tabelas produzidas pelo pipeline: origem, campos, tipos e regras de validação.
+Este documento descreve os dados coletados pelo Radar Brasil e os contratos
+do pipeline: origem, granularidade, tipos e regras de validação. Os
+[endpoints das fontes](../README.md#fontes-de-dados) estão no README; os
+contratos da ingestão estão em [schemas.py](../src/radar_brasil/schemas.py)
+e [ingest.py](../src/radar_brasil/ingest.py).
 
 ## Camada raw (`data/raw/*.parquet`)
 
+Cada conjunto é mesclado pela chave natural indicada em seu grão, mantendo
+a versão mais recente de cada linha. O SGS usa a última data persistida
+por série para retomar a coleta no dia seguinte.
+
 ### `bcb_sgs`
 
-Séries temporais do Banco Central (API SGS). Grão: série × dia.
+Séries temporais do Banco Central (API SGS). Grão: série × data de
+referência. Selic e câmbio são séries diárias; o IPCA é mensal, com
+referência no primeiro dia do mês.
 
 | Coluna | Tipo | Descrição |
 |---|---|---|
 | `serie` | string | `selic_meta` (432), `ipca_mensal` (433) ou `usd_brl` (1) |
-| `data` | date | Dia da observação |
+| `data` | datetime | Data de referência, sem horário na fonte |
 | `valor` | float | % a.a. (Selic), % a.m. (IPCA) ou R$/US$ (câmbio); IPCA pode ser negativo |
 | `extraido_em` | datetime | Timestamp da coleta |
 
@@ -27,9 +37,9 @@ Dimensão de municípios (API Localidades do IBGE). Grão: município.
 | `uf_nome` | string | Nome da UF |
 | `regiao` | string | Macrorregião (Norte…Sul) |
 
-### `ibge_populacao` / `ibge_pib`
+### `ibge_populacao`
 
-SIDRA, tabelas 6579 e 5938. Grão: município × ano.
+População residente estimada (SIDRA 6579). Grão: município × ano.
 
 | Coluna | Tipo | Descrição |
 |---|---|---|
@@ -37,17 +47,31 @@ SIDRA, tabelas 6579 e 5938. Grão: município × ano.
 | `municipio` | string | Nome conforme SIDRA |
 | `ano` | int | Ano de referência |
 | `populacao` | int | População residente estimada |
+
+### `ibge_pib`
+
+PIB municipal a preços correntes (SIDRA 5938). Grão: município × ano.
+
+| Coluna | Tipo | Descrição |
+|---|---|---|
+| `cod_ibge` | int | Código IBGE de 7 dígitos |
+| `municipio` | string | Nome conforme SIDRA |
+| `ano` | int | Ano de referência |
 | `pib_mil_reais` | float | PIB a preços correntes, em mil reais |
 
 ### `siconfi_despesa_funcao`
 
-Tesouro SICONFI, RREO Anexo 02. Grão: UF × exercício × bimestre × rótulo × conta × coluna.
+Tesouro SICONFI, RREO Anexo 02. O conector consulta entes estaduais e o DF
+no bimestre mais recente com dados para SP (sonda da coleta); nem toda UF
+precisa ter entregado dados para esse bimestre. Grão: código IBGE da UF ×
+exercício × bimestre × rótulo × conta × coluna.
 
 | Coluna | Tipo | Descrição |
 |---|---|---|
 | `cod_ibge` | int | Código UF de 2 dígitos (entes estaduais, esfera E) |
 | `uf` / `instituicao` | string | Sigla e nome do ente |
 | `exercicio` / `periodo` | int | Ano e bimestre (1–6) |
+| `anexo` | string | Anexo do demonstrativo (`RREO-Anexo 02`) |
 | `rotulo` | string | Grupo: despesas intra- ou exceto intra-orçamentárias |
 | `cod_conta` / `conta` | string | Código da linha e nome da função, subfunção ou total (função e subfunções compartilham o `cod_conta`) |
 | `coluna` | string | Medida (dotação, empenhada, liquidada…) |
@@ -57,8 +81,10 @@ Tesouro SICONFI, RREO Anexo 02. Grão: UF × exercício × bimestre × rótulo �
 
 Documentos de pagamento do Poder Executivo Federal (Portal da Transparência,
 `/api-de-dados/despesas/documentos`, fase 3 — pagamento — da gestão 00001,
-Tesouro Nacional, nos últimos 30 dias, consultados dia a dia). Sem
-`RADAR_TRANSPARENCIA_API_KEY`, vem da amostra `data/samples/transparencia_despesas.csv`
+Tesouro Nacional, de 30 dias atrás até hoje, inclusive). A coleta consulta
+cada dia em até 10 páginas; dias que atingem esse limite podem ficar
+incompletos. Sem `RADAR_TRANSPARENCIA_API_KEY`, a fonte é a
+[amostra versionada](../data/samples/transparencia_despesas.csv)
 (24 documentos de exemplo). Grão: documento.
 
 | Coluna | Tipo | Descrição |
@@ -69,18 +95,25 @@ Tesouro Nacional, nos últimos 30 dias, consultados dia a dia). Sem
 | `favorecido` | string | Nome do favorecido — campo `nomeFavorecido` |
 | `valor` | float | Valor em reais (≥ 0) |
 
-**Regras de validação (Pandera):** schemas estritos por dataset em
-`src/radar_brasil/schemas.py` — colunas e tipos obrigatórios, sem colunas
-extras; valores monetários de despesa não negativos. Mudança de formato da
-fonte interrompe a ingestão com erro explícito.
+**Validação (Pandera):** dados normalizados precisam respeitar colunas,
+tipos e domínios obrigatórios, sem colunas extras. A regra de valor não
+negativo vale para despesas do Portal da Transparência, não para o SICONFI.
+
+**Frescor na ingestão:** a última data de referência é comparada ao limite
+do conjunto ou série. Para o IPCA, o atraso é contado a partir do fim do
+mês de referência. O Portal da Transparência não tem limite configurado.
 
 ## Staging (`dbt/models/staging`)
 
-Views 1:1 sobre a camada raw, com tipos e nomes padronizados. Destaque:
+Views sobre a camada raw, com tipos e nomes padronizados. Por exemplo,
+`stg_bcb_sgs` renomeia `serie` para `indicador` e converte `data` para
+`date`; `stg_transparencia_despesas` converte `data_emissao` para `date`.
 
-- `stg_siconfi_despesa.nivel` — `total` (linhas `DESPESAS…`/`TOTAL…`),
-  `funcao` (nome presente no seed `funcoes_orcamentarias`, Portaria MOG
-  42/1999) ou `subfuncao` (demais linhas, incluindo `FUxx - Demais Subfunções`).
+`stg_siconfi_despesa.nivel` classifica as linhas como `total`
+(`DESPESAS…`/`TOTAL…`), `funcao` (nome, sem acentos e sem distinção de
+maiúsculas, presente no [seed `funcoes_orcamentarias`](../dbt/seeds/funcoes_orcamentarias.csv),
+Portaria MOG 42/1999) ou `subfuncao` (demais linhas, incluindo
+`FUxx - Demais Subfunções`).
 
 ## Marts (`dbt/models/marts`, exportados para `dashboard/src/data/*.csv`)
 
@@ -113,7 +146,8 @@ Grão: UF, no ano mais recente de PIB e de população.
 
 ### `mart_municipios_desigualdade`
 
-Grão: município (presente nas duas tabelas SIDRA no ano mais recente).
+Grão: município presente no cadastro de municípios e nas duas tabelas
+SIDRA, no ano mais recente de cada fonte.
 
 | Coluna | Tipo | Descrição |
 |---|---|---|
@@ -126,8 +160,10 @@ Grão: município (presente nas duas tabelas SIDRA no ano mais recente).
 
 ### `mart_gastos_uf`
 
-Totais do RREO Anexo 02 por UF no par (exercício, bimestre) mais recente.
-Grão: UF × linha de total.
+Totais do RREO Anexo 02 por UF no par (exercício, bimestre) mais recente
+com linhas de total empenhado. O par precisa existir nos dados; os máximos
+do ano e do bimestre não são calculados separadamente. Grão: UF × linha de
+total.
 
 | Coluna | Tipo | Descrição |
 |---|---|---|
@@ -139,8 +175,11 @@ Grão: UF × linha de total.
 ### `mart_gastos_funcao_uf`
 
 Despesa empenhada por função e por subfunção (intra + exceto intra), no mesmo
-par (exercício, bimestre) de `mart_gastos_uf`. Grão: UF × nível × conta. Cada
-nível soma o `TOTAL (III)` da UF (teste `assert_gastos_funcao_fecham_no_total`).
+par (exercício, bimestre) de `mart_gastos_uf`. Grão: UF × nível × conta.
+O [teste de fechamento](../dbt/tests/assert_gastos_funcao_fecham_no_total.sql)
+compara a soma de cada nível com o `TOTAL (III)` da UF, com tolerância de
+R$ 1. O dashboard mostra apenas um recorte: as 15 maiores subfunções da UF
+selecionada e as 12 maiores funções na soma das UFs.
 
 | Coluna | Tipo | Descrição |
 |---|---|---|
@@ -170,6 +209,6 @@ das watermarks da ingestão.
 | Campo | Tipo | Descrição |
 |---|---|---|
 | `gerado_em` | string (ISO 8601, UTC) | Momento da exportação |
-| `dbt.total` / `dbt.passaram` / `dbt.falharam` | int | Contagem dos testes dbt |
-| `dbt.testes[]` | lista | `nome`, `status`, `falhas`, `tempo_s` de cada teste |
-| `frescor[]` | lista | `dataset` (chave da watermark) e `ultima_referencia` (data ISO) |
+| `dbt.total` / `dbt.passaram` / `dbt.falharam` | int | Total de testes dbt, resultados com status `pass` e demais resultados |
+| `dbt.testes[]` | lista | `nome`, `status`, `falhas` e `tempo_s` de cada teste |
+| `frescor[]` | lista | `dataset` (chave da watermark, por série no SGS) e `ultima_referencia` (data ISO) |

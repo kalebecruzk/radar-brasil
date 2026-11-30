@@ -11,8 +11,10 @@ e Evidence.
 
 ## Decisão
 
-Usar **Observable Framework** com *data loaders* que leem os Parquet/marts via
-DuckDB e materializam JSON/CSV em `dashboard/src/data/`.
+Usar **Observable Framework** com arquivos de dados gerados antes do build.
+`radar export` lê os marts no DuckDB e grava CSVs em `dashboard/src/data/`;
+`radar quality-export` grava `qualidade.json` no mesmo diretório. As páginas
+consomem esses arquivos com `FileAttachment`, sem consultar o DuckDB.
 
 ## Alternativas consideradas
 
@@ -24,5 +26,5 @@ DuckDB e materializam JSON/CSV em `dashboard/src/data/`.
 ## Consequências
 
 - (+) Visual comparável aos exemplos do observablehq.com; Observable Plot/D3.
-- (+) Contrato explícito warehouse → viz (loaders), fácil de testar e cachear.
+- (+) Contrato explícito entre o warehouse e as páginas: CSVs e JSON estáticos.
 - (−) Adiciona Node.js à toolchain local (já exigida só para o dashboard).

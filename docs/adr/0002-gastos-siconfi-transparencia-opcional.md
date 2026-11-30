@@ -18,8 +18,9 @@ ou dados.gov.br. Verificação ao vivo (2026-11-30) mostrou:
 
 ## Decisão
 
-- **Fonte principal:** SICONFI/Tesouro (RREO — despesa por função), sem chave,
-  o que mantém o pipeline semanal realmente autônomo.
+- **Fonte principal:** SICONFI/Tesouro (RREO Anexo 02 — despesa por função e
+  subfunção), sem chave. O conector coleta entes estaduais e o DF
+  (`co_esfera=E`), não municípios.
 - **Portal da Transparência:** conector opcional que usa `RADAR_TRANSPARENCIA_API_KEY`
   quando presente (secret no CI) e, sem a chave, lê amostras versionadas em
   `data/samples/` — demonstrando o padrão "fonte com chave" pedido no briefing.
@@ -27,7 +28,6 @@ ou dados.gov.br. Verificação ao vivo (2026-11-30) mostrou:
 ## Consequências
 
 - (+) CI e o agendamento semanal não dependem de segredos.
-- (+) Despesa por função por município conecta diretamente com a página de
-  desigualdade regional.
-- (−) SICONFI reporta dados contábeis oficiais (entes submetem RREO), com
-  defasagem de até ~2 bimestres — documentado como limitação.
+- (+) O código IBGE permite associar gastos por UF a nome e região.
+- (−) A cobertura do bimestre depende da entrega do RREO por cada ente;
+  o painel não tem despesa municipal.
