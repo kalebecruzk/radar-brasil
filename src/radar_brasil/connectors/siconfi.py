@@ -163,10 +163,9 @@ def fetch_despesa_por_funcao(
         completo = _anterior(*completo)
         anteriores, faltantes = _fetch_periodo(http, *completo)
         linhas.extend(anteriores)
-    if faltantes:
-        completo = (exercicio, periodo)
     frame = pd.DataFrame(linhas)
-    referencias = {"siconfi_despesa_funcao": date(completo[0], completo[1] * 2, 1)}
+    # o frescor mede a fonte (bimestre mais recente coletado), não o publicado
+    referencias = {"siconfi_despesa_funcao": date(exercicio, periodo * 2, 1)}
     return frame, referencias
 
 

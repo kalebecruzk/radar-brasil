@@ -114,7 +114,7 @@ def test_bimestre_incompleto_coleta_o_ultimo_completo() -> None:
     frame, refs = fetch_despesa_por_funcao(client, exercicio=2026, periodo=6)
     n_itens = len(load_fixture("siconfi_rreo_33.json")["items"])
     assert len(frame) == n_itens * ((len(UF_IBGE) - 1) + len(UF_IBGE))
-    assert refs["siconfi_despesa_funcao"] == date(2026, 8, 1)
+    assert refs["siconfi_despesa_funcao"] == date(2026, 10, 1)
     todas = {str(cod) for cod in UF_IBGE}
     assert pedidos["5"] == todas and pedidos["4"] == todas
     assert "3" not in pedidos  # o 4º já é completo: não recua mais
