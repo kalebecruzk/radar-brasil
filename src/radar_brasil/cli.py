@@ -2,12 +2,16 @@
 
 from __future__ import annotations
 
+import json
+from pathlib import Path
+
 import typer
 
 from radar_brasil import __version__
 from radar_brasil.export import export_marts
 from radar_brasil.ingest import run_ingest
 from radar_brasil.quality import export_quality_results
+from radar_brasil.report import build_snapshot, compare_snapshots
 from radar_brasil.settings import get_settings
 
 app = typer.Typer(
@@ -69,3 +73,29 @@ def quality_export() -> None:
 def export() -> None:
     """Exporta os marts do DuckDB para CSVs do dashboard."""
     export_marts()
+
+
+@app.command()
+def report(
+    out: Path | None = typer.Option(
+        None, "--out", "-o", help="Arquivo JSON para gravar o snapshot da execução"
+    ),
+    baseline: Path | None = typer.Option(
+        None, "--baseline", "-b", help="Snapshot anterior para comparar deltas e alertas"
+    ),
+) -> None:
+    """Gera o resumo da execução atual e opcionalmente compara com um baseline."""
+    anterior: dict[str, object] | None = None
+    if baseline is not None and baseline.exists():
+        anterior = json.loads(baseline.read_text(encoding="utf-8"))
+
+    snapshot = build_snapshot()
+    if out is not None:
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(json.dumps(snapshot, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    saida: dict[str, object] = {"snapshot": snapshot}
+    if anterior is not None:
+        saida["comparacao"] = compare_snapshots(anterior, snapshot)
+
+    typer.echo(json.dumps(saida, ensure_ascii=False, indent=2))

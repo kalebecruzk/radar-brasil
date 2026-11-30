@@ -9,7 +9,7 @@ import pytest
 
 from conftest import load_fixture
 from radar_brasil.connectors.bcb import SourceFormatError, fetch_sgs
-from radar_brasil.connectors.http import HttpClient
+from radar_brasil.connectors.http import HttpClient, SourceUnavailableError
 
 
 def _client(payload_por_serie: dict[str, object]) -> HttpClient:
@@ -93,5 +93,21 @@ def test_payload_vazio_sem_watermark_falha() -> None:
 def test_item_malformado_falha() -> None:
     client = _client({"432": [{"data": " formato-errado ", "valor": "abc"}], "433": [], "1": []})
     with pytest.raises(SourceFormatError):
+        fetch_sgs(client, {}, hoje=date(2026, 11, 30))
+    client.close()
+
+
+def test_rejeicao_html_waf_bcb_levanta_source_unavailable() -> None:
+    """Regressão: API SGS devolvendo HTML de rejeição com HTTP 200."""
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            200,
+            text="<html><head><title>Requisição inválida!</title></head></html>",
+            headers={"content-type": "text/html; charset=utf-8"},
+        )
+
+    client = HttpClient("https://api.bcb.gov.br", transport=httpx.MockTransport(handler))
+    with pytest.raises(SourceUnavailableError, match="não-JSON"):
         fetch_sgs(client, {}, hoje=date(2026, 11, 30))
     client.close()
