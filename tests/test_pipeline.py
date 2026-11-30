@@ -134,6 +134,19 @@ class PipelineTest(unittest.TestCase):
         self.assertEqual(self.read("latest.json")["run_id"], first["run_id"])
         self.assertEqual(self.read(f"runs/{report['run_id']}/candidate.json")["run_id"], report["run_id"])
 
+    def test_new_period_compares_to_the_revised_previous_period(self):
+        first, _ = self.run_once()
+        self.bcb[-1]["valor"] = "14.00"
+        self.bcb.pop(0)
+        self.bcb.append({"data": "01/12/2026", "valor": "15.10"})
+        report, exit_code = self.run_once(now=NOW + timedelta(days=1))
+        self.assertEqual(exit_code, 2)
+        anomalies = report["sources"]["bcb"]["comparison"]["anomalies"]
+        self.assertEqual(len(anomalies), 1)
+        self.assertEqual(anomalies[0]["kind"], "new_period")
+        self.assertEqual(anomalies[0]["previous"]["value"], "14")
+        self.assertEqual(self.read("latest.json")["run_id"], first["run_id"])
+
     def test_missing_key_is_reported_without_calling_portal_or_overwriting_baseline(self):
         first, _ = self.run_once()
         self.requests.clear()

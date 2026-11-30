@@ -99,7 +99,7 @@ def compare(previous, current):
     for row in previous:
         series = row.indicator, row.entity
         if series not in latest or latest[series].period < row.period:
-            latest[series] = row
+            latest[series] = new.get(row.key, row)
     for key in added:
         after = new[key]
         series = after.indicator, after.entity
