@@ -59,14 +59,15 @@ Documentos de pagamento do Poder Executivo Federal (Portal da Transparência,
 `/api-de-dados/despesas/documentos`, fase 3 — pagamento — da gestão 00001,
 Tesouro Nacional, nos últimos 30 dias, consultados dia a dia). Sem
 `RADAR_TRANSPARENCIA_API_KEY`, vem da amostra `data/samples/transparencia_despesas.csv`
-(24 documentos de exemplo). Grão: documento.
+(24 documentos de exemplo). Grão: documento. Cada ingestão substitui o
+arquivo (janela móvel), para a amostra nunca se misturar aos dados reais. O
+favorecido não é armazenado, pois pode ser pessoa física (ver `SECURITY.md`).
 
 | Coluna | Tipo | Descrição |
 |---|---|---|
 | `documento` | string | Código do documento (UG + gestão + número) — campo `documento` da API |
 | `data_emissao` | datetime | Data de emissão — campo `data` |
 | `orgao` | string | Órgão superior — campo `orgaoSuperior` |
-| `favorecido` | string | Nome do favorecido — campo `nomeFavorecido` |
 | `valor` | float | Valor em reais (≥ 0) |
 
 **Regras de validação (Pandera):** schemas estritos por dataset em
@@ -126,7 +127,9 @@ Grão: município (presente nas duas tabelas SIDRA no ano mais recente).
 
 ### `mart_gastos_uf`
 
-Totais do RREO Anexo 02 por UF no par (exercício, bimestre) mais recente.
+Totais do RREO Anexo 02 por UF no par (exercício, bimestre) mais recente
+entregue por todas as UFs coletadas (bimestres com entrega parcial são
+ignorados até ficarem completos).
 Grão: UF × linha de total.
 
 | Coluna | Tipo | Descrição |
