@@ -6,12 +6,12 @@ Este documento descreve os conjuntos de dados coletados pelo Radar Brasil e as t
 
 ### `bcb_sgs`
 
-Séries temporais do Banco Central (API SGS). Grão: série × dia.
+Séries temporais do Banco Central (API SGS). Grão: série × data de referência.
 
 | Coluna | Tipo | Descrição |
 |---|---|---|
 | `serie` | string | `selic_meta` (432), `ipca_mensal` (433) ou `usd_brl` (1) |
-| `data` | date | Dia da observação |
+| `data` | datetime | Dia da observação, ou primeiro dia do mês de referência para o IPCA |
 | `valor` | float | % a.a. (Selic), % a.m. (IPCA) ou R$/US$ (câmbio); IPCA pode ser negativo |
 | `extraido_em` | datetime | Timestamp da coleta |
 
@@ -36,8 +36,8 @@ SIDRA, tabelas 6579 e 5938. Grão: município × ano.
 | `cod_ibge` | int | Código IBGE de 7 dígitos |
 | `municipio` | string | Nome conforme SIDRA |
 | `ano` | int | Ano de referência |
-| `populacao` | int | População residente estimada |
-| `pib_mil_reais` | float | PIB a preços correntes, em mil reais |
+| `populacao` | int | População residente estimada (só em `ibge_populacao`) |
+| `pib_mil_reais` | float | PIB a preços correntes, em mil reais (só em `ibge_pib`) |
 
 ### `siconfi_despesa_funcao`
 
@@ -48,6 +48,7 @@ Tesouro SICONFI, RREO Anexo 02. Grão: UF × exercício × bimestre × rótulo �
 | `cod_ibge` | int | Código UF de 2 dígitos (entes estaduais, esfera E) |
 | `uf` / `instituicao` | string | Sigla e nome do ente |
 | `exercicio` / `periodo` | int | Ano e bimestre (1–6) |
+| `anexo` | string | Anexo do demonstrativo (`RREO-Anexo 02`) |
 | `rotulo` | string | Grupo: despesas intra- ou exceto intra-orçamentárias |
 | `cod_conta` / `conta` | string | Código da linha e nome da função, subfunção ou total (função e subfunções compartilham o `cod_conta`) |
 | `coluna` | string | Medida (dotação, empenhada, liquidada…) |
@@ -57,9 +58,11 @@ Tesouro SICONFI, RREO Anexo 02. Grão: UF × exercício × bimestre × rótulo �
 
 Documentos de pagamento do Poder Executivo Federal (Portal da Transparência,
 `/api-de-dados/despesas/documentos`, fase 3 — pagamento — da gestão 00001,
-Tesouro Nacional, nos últimos 30 dias, consultados dia a dia). Sem
-`RADAR_TRANSPARENCIA_API_KEY`, vem da amostra `data/samples/transparencia_despesas.csv`
-(24 documentos de exemplo). Grão: documento. Cada ingestão substitui o
+Tesouro Nacional, de 30 dias atrás até hoje, inclusive). A consulta lê até
+10 páginas por dia; dias com mais resultados ficam incompletos. Sem
+`RADAR_TRANSPARENCIA_API_KEY`, o conector lê a amostra
+`data/samples/transparencia_despesas.csv` (24 documentos de exemplo).
+Grão: documento. Cada ingestão substitui o
 arquivo (janela móvel), para a amostra nunca se misturar aos dados reais. O
 favorecido não é armazenado, pois pode ser pessoa física (ver `SECURITY.md`).
 
@@ -72,8 +75,8 @@ favorecido não é armazenado, pois pode ser pessoa física (ver `SECURITY.md`).
 
 **Regras de validação (Pandera):** schemas estritos por dataset em
 `src/radar_brasil/schemas.py` — colunas e tipos obrigatórios, sem colunas
-extras; valores monetários de despesa não negativos. Mudança de formato da
-fonte interrompe a ingestão com erro explícito.
+extras; valores de despesa do Portal da Transparência não negativos.
+Dados normalizados fora do schema interrompem a ingestão.
 
 ## Staging (`dbt/models/staging`)
 
@@ -114,7 +117,8 @@ Grão: UF, no ano mais recente de PIB e de população.
 
 ### `mart_municipios_desigualdade`
 
-Grão: município (presente nas duas tabelas SIDRA no ano mais recente).
+Grão: município presente no cadastro do IBGE e nas duas tabelas SIDRA,
+no ano mais recente de cada fonte.
 
 | Coluna | Tipo | Descrição |
 |---|---|---|
@@ -127,9 +131,8 @@ Grão: município (presente nas duas tabelas SIDRA no ano mais recente).
 
 ### `mart_gastos_uf`
 
-Totais do RREO Anexo 02 por UF no par (exercício, bimestre) mais recente
-entregue por todas as UFs coletadas (bimestres com entrega parcial são
-ignorados até ficarem completos).
+Totais do RREO Anexo 02 por UF no bimestre com linhas de total empenhado
+para o maior número de UFs (o mais recente em caso de empate).
 Grão: UF × linha de total.
 
 | Coluna | Tipo | Descrição |

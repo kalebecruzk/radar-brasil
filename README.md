@@ -13,8 +13,7 @@ dashboard estático que se atualiza sozinho toda semana.
 ![Panorama econômico](docs/screenshots/home.png)
 
 Quatro páginas em PT-BR — panorama econômico, desigualdade regional, gastos
-públicos e qualidade dos dados — cada gráfico com fonte, data de atualização
-e nota metodológica.
+públicos e qualidade dos dados — com fontes e notas metodológicas.
 
 | | |
 |---|---|
@@ -38,7 +37,8 @@ make serve          # dashboard em http://localhost:3000
 ```
 
 Sem `make`? Rode os comandos internos direto (`uv run radar ingest`, etc.).
-Tudo também funciona via Docker: `make docker-build`.
+`make docker-build` constrói a imagem do pipeline; o build do dashboard usa
+Node.js separadamente.
 
 ## Arquitetura
 
@@ -52,22 +52,24 @@ flowchart LR
     end
 
     subgraph Pipeline["Pipeline (Python 3.12 + uv)"]
-        CON[Conectores<br/>retry + timeout + cache]
-        RAW[(raw/*.parquet<br/>idempotente + incremental)]
+        CON[Conectores<br/>retry + timeout + cache opcional]
+        RAW[(raw/*.parquet<br/>dedupe por chave natural)]
         VAL[Pandera<br/>validação de schema]
     end
 
     subgraph DW["DuckDB + dbt"]
         STG[staging]
         MART[marts]
-        TESTS[dbt tests + freshness]
+        TESTS[Testes dbt]
     end
 
+    EXPORT[Exportação pela CLI<br/>CSV e JSON]
     DASH[Observable Framework<br/>site estático]
     PAGES[GitHub Pages<br/>deploy semanal]
 
-    BCB & IBGE & SIF & TRA --> CON --> VAL --> RAW --> STG --> MART --> DASH --> PAGES
-    STG & MART --> TESTS --> DASH
+    BCB & IBGE & SIF & TRA --> CON --> VAL --> RAW --> STG --> MART
+    STG & MART --> TESTS --> EXPORT
+    MART --> EXPORT --> DASH --> PAGES
 ```
 
 ## Fontes de dados
@@ -75,10 +77,10 @@ flowchart LR
 | Fonte | Dados | Endpoint | Licença |
 |---|---|---|---|
 | Banco Central — SGS | Selic (432), IPCA (433), USD/BRL (1) | `api.bcb.gov.br/dados/serie/bcdata.sgs.*` | [Dados abertos BCB](https://dadosabertos.bcb.gov.br) — uso livre com atribuição |
-| IBGE — SIDRA | População (t. 6579), PIB municipal (t. 5938) | `apisidra.ibge.gov.br/values/...` | [IBGE](https://www.ibge.gov.br) — uso livre com atribuição |
-| IBGE — Localidades | UFs e municípios | `servicodados.ibge.gov.br/api/v1/localidades` | idem |
-| Tesouro — SICONFI | Despesa por função (RREO) por UF/município | `apidatalake.tesouro.gov.br/ords/siconfi/tt` | Dados públicos do Tesouro Nacional |
-| Portal da Transparência | Gastos federais (opcional, requer chave) | `api.portaldatransparencia.gov.br` | CGU — ver [dicionário de dados](docs/dicionario-de-dados.md) |
+| IBGE — SIDRA | [População (6579)](https://sidra.ibge.gov.br/tabela/6579), [PIB municipal (5938)](https://sidra.ibge.gov.br/tabela/5938) | `apisidra.ibge.gov.br/values/...` | IBGE — uso livre com atribuição |
+| IBGE — Localidades | Municípios, com UF e região | `servicodados.ibge.gov.br/api/v1/localidades/municipios` | idem |
+| Tesouro — SICONFI | Despesa por função e subfunção (RREO Anexo 02) por UF | `apidatalake.tesouro.gov.br/ords/siconfi/tt/rreo` | Dados públicos do Tesouro Nacional |
+| Portal da Transparência | Documentos de pagamento da gestão 00001 (opcional, requer chave) | `api.portaldatransparencia.gov.br/api-de-dados/despesas/documentos` | CGU — ver [dicionário de dados](docs/dicionario-de-dados.md) |
 
 Dicionário completo das tabelas raw e marts: [docs/dicionario-de-dados.md](docs/dicionario-de-dados.md).
 
@@ -97,23 +99,24 @@ tests/              # pytest, sem rede (MockTransport + fixtures gravadas)
 ## Decisões técnicas
 
 - **DuckDB + dbt-duckdb:** warehouse embarcado, zero infra, SQL de verdade;
-  Parquet como camada física. [ADR 0001](docs/adr/0001-dashboard-observable-framework.md).
-- **Observable Framework:** dashboard estático bonito com loaders desacoplados.
+  Parquet como camada física.
+- **Observable Framework:** dashboard estático que lê CSVs e JSON exportados.
+  [ADR 0001](docs/adr/0001-dashboard-observable-framework.md).
 - **SICONFI para gastos:** API sem chave → pipeline semanal autônomo.
   [ADR 0002](docs/adr/0002-gastos-siconfi-transparencia-opcional.md).
 - **Pandera + dbt tests:** validação na borda e no núcleo.
   [ADR 0003](docs/adr/0003-validacao-pandera-mais-dbt-tests.md).
-- **Ingestão incremental:** watermark por fonte; re-rodar não duplica
-  (dedupe por chave natural).
+- **Ingestão incremental no SGS:** watermark por série. Reexecutar a
+  ingestão não duplica dados (dedupe por chave natural).
 
 ## Limitações conhecidas
 
-- PIB municipal do IBGE tem defasagem (~2 anos); Selic/câmbio são diários —
+- PIB municipal do IBGE tem defasagem (~2–3 anos); Selic/câmbio são diários —
   as páginas mostram a data de referência de cada série.
-- SICONFI depende dos entes submeterem o RREO; municípios pequenos podem
-  atrasar — sinalizado na página de qualidade.
-- Portal da Transparência é geo-bloqueado em algumas redes e exige chave —
-  por isso é opcional e roda com amostras sem a chave.
+- O SICONFI abrange os estados e o DF, não municípios. O painel usa o
+  bimestre com maior cobertura de UFs, preferindo o mais recente em caso de empate.
+- A API do Portal da Transparência exige chave. Sem ela, a ingestão
+  substitui o Parquet do Portal pela amostra versionada.
 
 ## Como foi construído
 
