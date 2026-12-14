@@ -180,3 +180,44 @@ def test_compare_snapshots_ignora_alerta_gastos_ao_mudar_bimestre() -> None:
     diff = compare_snapshots(anterior, atual)
     assert diff["indicadores_delta"]["gastos_total_empenhado"]["variacao_pct"] == 35.0
     assert diff["alertas"] == []
+
+
+def test_compare_snapshots_ipca_variacao_normal_em_pp_nao_alerta() -> None:
+    """Regressão: IPCA mensal próximo de zero gera alta % relativa mesmo em variação normal."""
+    anterior = {
+        "raw": {},
+        "marts": {},
+        "indicadores": {"ipca_mensal": 0.14},
+        "dbt": {"total": 35, "passaram": 35, "falharam": 0},
+    }
+    atual = {
+        "raw": {},
+        "marts": {},
+        "indicadores": {"ipca_mensal": 0.36},
+        "dbt": {"total": 35, "passaram": 35, "falharam": 0},
+    }
+
+    diff = compare_snapshots(anterior, atual)
+    assert diff["indicadores_delta"]["ipca_mensal"]["variacao_pct"] == 157.14
+    assert diff["alertas"] == []
+
+
+@pytest.mark.parametrize(("anterior_val", "atual_val"), [(0.14, 2.50), (0.0, 2.50), (0.50, -1.80)])
+def test_compare_snapshots_ipca_variacao_atipica_em_pp_alerta(
+    anterior_val: float, atual_val: float
+) -> None:
+    anterior = {
+        "raw": {},
+        "marts": {},
+        "indicadores": {"ipca_mensal": anterior_val},
+        "dbt": {"total": 35, "passaram": 35, "falharam": 0},
+    }
+    atual = {
+        "raw": {},
+        "marts": {},
+        "indicadores": {"ipca_mensal": atual_val},
+        "dbt": {"total": 35, "passaram": 35, "falharam": 0},
+    }
+
+    diff = compare_snapshots(anterior, atual)
+    assert any("ipca_mensal" in a and "p.p." in a for a in diff["alertas"])
