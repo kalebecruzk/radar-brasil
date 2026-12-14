@@ -20,6 +20,8 @@ from radar_brasil.raw_store import load_watermarks
 from radar_brasil.settings import get_settings
 
 LIMIAR_VARIACAO_SUSPEITA_PCT = 20.0
+LIMIAR_VARIACAO_SUSPEITA_PP = 2.0
+INDICADORES_EM_PP: frozenset[str] = frozenset({"ipca_mensal"})
 
 
 def _contar_raw(raw_dir: Path) -> dict[str, int]:
@@ -168,6 +170,7 @@ def compare_snapshots(
     atual: dict[str, Any],
     *,
     limiar_variacao_pct: float = LIMIAR_VARIACAO_SUSPEITA_PCT,
+    limiar_variacao_pp: float = LIMIAR_VARIACAO_SUSPEITA_PP,
 ) -> dict[str, Any]:
     """Compara dois snapshots e retorna deltas e alertas de variações suspeitas."""
     raw_deltas, alertas_raw = _diff_contagens(anterior.get("raw", {}), atual.get("raw", {}), "raw")
@@ -190,13 +193,22 @@ def compare_snapshots(
         v_ant = ind_ant.get(nome)
         v_atu = ind_atu.get(nome)
         pct: float | None = None
-        if v_ant is not None and v_atu is not None and v_ant != 0:
-            pct = round((v_atu - v_ant) / abs(v_ant) * 100.0, 2)
-            ignorar_alerta = nome == "gastos_total_empenhado" and mudou_bimestre_siconfi
-            if abs(pct) > limiar_variacao_pct and not ignorar_alerta:
-                alertas.append(
-                    f"indicador.{nome}: variação atípica de {pct:+.2f}% ({v_ant} -> {v_atu})"
-                )
+        if v_ant is not None and v_atu is not None:
+            if v_ant != 0:
+                pct = round((v_atu - v_ant) / abs(v_ant) * 100.0, 2)
+            if nome in INDICADORES_EM_PP:
+                delta_pp = round(v_atu - v_ant, 4)
+                if abs(delta_pp) > limiar_variacao_pp:
+                    alertas.append(
+                        f"indicador.{nome}: variação atípica de {delta_pp:+.2f} p.p. "
+                        f"({v_ant} -> {v_atu})"
+                    )
+            elif pct is not None:
+                ignorar_alerta = nome == "gastos_total_empenhado" and mudou_bimestre_siconfi
+                if abs(pct) > limiar_variacao_pct and not ignorar_alerta:
+                    alertas.append(
+                        f"indicador.{nome}: variação atípica de {pct:+.2f}% ({v_ant} -> {v_atu})"
+                    )
         indicadores_delta[nome] = {"anterior": v_ant, "atual": v_atu, "variacao_pct": pct}
 
     dbt_atu = atual.get("dbt", {})
